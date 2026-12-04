@@ -113,18 +113,19 @@ export async function applyForJob(userId: number, jobId: number, input: ApplyInp
     location: (job.location as string | null) ?? null,
   });
 
-  return transaction(async (connection) => {
+  const applicationId = await transaction(async (connection) => {
     const [result] = await connection.execute(
       'INSERT INTO applications (job_id, seeker_id, document_id, cover_letter, match_score, match_reasons) VALUES (?, ?, ?, ?, ?, ?)',
       [jobId, userId, documentId, input.coverLetter ?? null, match.score, JSON.stringify(match.reasons)],
     );
-    const applicationId = Number((result as { insertId: number }).insertId);
+    const insertedId = Number((result as { insertId: number }).insertId);
     await connection.execute(
       'INSERT INTO application_status_history (application_id, status, note, changed_by) VALUES (?, ?, ?, ?)',
-      [applicationId, 'submitted', 'Application received', userId],
+      [insertedId, 'submitted', 'Application received', userId],
     );
-    return getSeekerApplication(userId, applicationId);
+    return insertedId;
   });
+  return getSeekerApplication(userId, applicationId);
 }
 
 export async function listSeekerApplications(userId: number, queryParams: ApplicationQuery): Promise<{ items: Row[]; meta: PageMeta }> {

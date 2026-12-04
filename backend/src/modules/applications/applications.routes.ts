@@ -10,13 +10,13 @@ import {
 } from './applications.schemas.js';
 
 const router = Router();
-router.use(authenticate, requireRole('job_seeker'));
+const seeker = [authenticate, requireRole('job_seeker')];
 
-router.get('/applications', validate(applicationQuerySchema, 'query'), list);
-router.get('/applications/:id', validate(idParamSchema, 'params'), detail);
-router.post('/applications/:id/withdraw', validate(idParamSchema, 'params'), withdraw);
-router.post('/jobs/:jobId/apply', validate(jobIdParamSchema, 'params'), validate(applySchema), apply);
-router.get('/saved-jobs', savedJobs);
-router.post('/saved-jobs/:jobId/toggle', validate(jobIdParamSchema, 'params'), toggleSaved);
+router.get('/applications', ...seeker, validate(applicationQuerySchema, 'query'), list);
+router.get('/applications/:id', ...seeker, validate(idParamSchema, 'params'), detail);
+router.post('/applications/:id/withdraw', ...seeker, validate(idParamSchema, 'params'), withdraw);
+router.post('/jobs/:jobId/apply', ...seeker, validate(jobIdParamSchema, 'params'), validate(applySchema), apply);
+router.get('/saved-jobs', ...seeker, savedJobs);
+router.post('/saved-jobs/:jobId/toggle', ...seeker, validate(jobIdParamSchema, 'params'), toggleSaved);
 
 export default router;

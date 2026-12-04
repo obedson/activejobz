@@ -21,13 +21,15 @@ export function createApp() {
     res.json({ status: 'ok', time: new Date().toISOString() });
   });
 
+  // Role-scoped routers are mounted on their own prefixes so their guards never
+  // shadow unrelated routes; the public job router stays last-but-one.
   app.use('/api/auth', authRoutes);
-  app.use('/api', jobRoutes);
-  app.use('/api', profileRoutes);
-  app.use('/api', documentRoutes);
-  app.use('/api', applicationRoutes);
   app.use('/api/employer', employerRoutes);
   app.use('/api/ai', aiRoutes);
+  app.use('/api/profile', profileRoutes);
+  app.use('/api/documents', documentRoutes);
+  app.use('/api', jobRoutes);
+  app.use('/api', applicationRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
