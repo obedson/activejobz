@@ -1,0 +1,67 @@
+# Core FastAPI and web framework
+fastapi>=0.104.1  # Flexible version to avoid CrewAI conflicts
+uvicorn[standard]==0.24.0
+python-multipart==0.0.6
+
+# Data validation and settings
+pydantic==2.5.0
+pydantic-settings==2.1.0
+email-validator==2.1.0
+
+# Database and storage
+supabase==2.3.0
+
+# AI and automation
+# crewai==0.63.6  # Disabled due to API instability
+# langchain==0.1.20  # Not needed - CrewAI 0.165.1 has built-in LLM
+# langchain-openai==0.0.5  # Not needed - CrewAI 0.165.1 has built-in LLM
+# langchain-google-genai==0.0.11  # Not needed - CrewAI 0.165.1 has built-in LLM
+# google-generativeai==0.3.2  # Not needed - CrewAI 0.165.1 has built-in LLM
+openai==1.99.9
+google-generativeai==0.3.2
+google-generativeai==0.3.2
+
+# Configuration and environment
+python-dotenv==1.0.0
+
+# PDF processing and generation
+pypdf==4.3.1
+weasyprint==60.2
+reportlab==4.0.7  # Fallback PDF generator
+
+# Template engine
+jinja2==3.1.2
+
+# HTTP requests and file handling
+requests==2.31.0
+aiofiles==23.2.1
+
+# Authentication and security
+python-jose[cryptography]==3.3.0
+cryptography>=41.0.0  # Fix for ARC4 deprecation warnings
+passlib[bcrypt]==1.7.4
+
+# Web scraping and parsing
+beautifulsoup4==4.12.2
+
+# Task scheduling
+schedule==1.2.0
+
+# Additional dependencies for new features
+redis==5.0.1
+celery==5.3.4
+
+# Development and testing dependencies
+pytest==7.4.3
+pytest-asyncio==0.21.1
+pytest-cov==4.1.0
+httpx>=0.24.0  # Flexible version for CrewAI compatibility
+
+# Code quality and formatting
+black==23.11.0
+flake8==6.1.0
+mypy==1.7.1
+pre-commit==3.6.0
+
+# Monitoring and logging
+sentry-sdk[fastapi]==1.38.0

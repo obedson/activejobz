@@ -1,0 +1,195 @@
+import { FormEvent, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ApiError } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
+import type { Role } from '../../lib/types';
+import { cx } from '../../lib/utils';
+import Alert from '../../components/Alert';
+
+export default function Register() {
+  const { register } = useAuth();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  const [role, setRole] = useState<Role>(searchParams.get('role') === 'employer' ? 'employer' : 'job_seeker');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [companyName, setCompanyName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters');
+      return;
+    }
+    if (password !== confirm) {
+      setError('Passwords do not match');
+      return;
+    }
+    if (role === 'employer' && !companyName.trim()) {
+      setError('Company name is required for employer accounts');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await register({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email: email.trim(),
+        phone: phone.trim() || undefined,
+        password,
+        role,
+        companyName: role === 'employer' ? companyName.trim() : undefined,
+      });
+      navigate(role === 'employer' ? '/employer/company' : '/dashboard', { replace: true });
+    } catch (err) {
+      if (err instanceof ApiError) setError(err.message);
+      else setError('Registration failed. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const roleCard = (value: Role, title: string, description: string) => (
+    <button
+      type="button"
+      onClick={() => setRole(value)}
+      className={cx(
+        'flex-1 rounded-xl border px-4 py-4 text-left transition',
+        role === value
+          ? 'border-brand-500 bg-brand-50 ring-2 ring-brand-100'
+          : 'border-slate-200 bg-white hover:border-slate-300',
+      )}
+    >
+      <span className="block font-semibold text-slate-900">{title}</span>
+      <span className="mt-1 block text-xs text-slate-500">{description}</span>
+    </button>
+  );
+
+  return (
+    <div className="mx-auto flex max-w-2xl flex-col px-4 py-12">
+      <div className="card px-6 py-8">
+        <h1 className="text-2xl font-bold text-slate-900">Create your account</h1>
+        <p className="mt-1 text-sm text-slate-500">Tell us how you want to use ActivCV.</p>
+
+        {error && <div className="mt-4"><Alert variant="error">{error}</Alert></div>}
+
+        <form onSubmit={submit} className="mt-6 space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row">
+            {roleCard('job_seeker', 'Job seeker', 'Build a profile, upload a CV and apply to jobs.')}
+            {roleCard('employer', 'Employer', 'Post jobs and manage your hiring pipeline.')}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="firstName">First name</label>
+              <input
+                id="firstName"
+                className="input"
+                required
+                value={firstName}
+                onChange={(event) => setFirstName(event.target.value)}
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="lastName">Last name</label>
+              <input
+                id="lastName"
+                className="input"
+                required
+                value={lastName}
+                onChange={(event) => setLastName(event.target.value)}
+              />
+            </div>
+          </div>
+
+          {role === 'employer' && (
+            <div>
+              <label className="label" htmlFor="companyName">Company name</label>
+              <input
+                id="companyName"
+                className="input"
+                required
+                value={companyName}
+                onChange={(event) => setCompanyName(event.target.value)}
+              />
+            </div>
+          )}
+
+          <div>
+            <label className="label" htmlFor="email">Email</label>
+            <input
+              id="email"
+              type="email"
+              className="input"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </div>
+
+          <div>
+            <label className="label" htmlFor="phone">Phone (optional)</label>
+            <input
+              id="phone"
+              type="tel"
+              className="input"
+              autoComplete="tel"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+            />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="password">Password</label>
+              <input
+                id="password"
+                type="password"
+                className="input"
+                autoComplete="new-password"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+              <p className="mt-1 text-xs text-slate-500">At least 8 characters.</p>
+            </div>
+            <div>
+              <label className="label" htmlFor="confirm">Confirm password</label>
+              <input
+                id="confirm"
+                type="password"
+                className="input"
+                autoComplete="new-password"
+                required
+                value={confirm}
+                onChange={(event) => setConfirm(event.target.value)}
+              />
+            </div>
+          </div>
+
+          <button type="submit" className="btn-primary w-full" disabled={submitting}>
+            {submitting ? 'Creating account...' : 'Create account'}
+          </button>
+        </form>
+
+        <p className="mt-4 text-center text-sm text-slate-500">
+          Already have an account?{' '}
+          <Link to="/login" className="font-medium text-brand-600 hover:text-brand-700">
+            Log in
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+}

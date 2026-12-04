@@ -1,0 +1,91 @@
+export interface MatchProfile {
+  skills: string[];
+  yearsExperience: number | null;
+  headline: string | null;
+  summary: string | null;
+  location: string | null;
+}
+
+export interface MatchJob {
+  title: string;
+  description: string;
+  requirements?: string | null;
+  location?: string | null;
+}
+
+export interface MatchOutput {
+  score: number;
+  reasons: {
+    skillMatches: string[];
+    experienceMatches: string[];
+    locationMatch: boolean;
+    titleSimilarity: number;
+    keywords: string[];
+  };
+}
+
+const STOPWORDS = new Set([
+  'and', 'the', 'for', 'with', 'you', 'will', 'your', 'are', 'our', 'from', 'that', 'this',
+  'have', 'has', 'been', 'work', 'working', 'team', 'role', 'join', 'plus', 'within', 'into',
+  'across', 'about', 'their', 'they', 'them', 'then', 'than', 'when', 'where', 'which', 'while',
+  'who', 'whom', 'whose', 'what', 'why', 'how', 'all', 'any', 'can', 'may', 'should', 'would',
+  'could', 'must', 'more', 'most', 'other', 'some', 'such', 'only', 'over', 'under', 'after',
+  'before', 'being', 'does', 'doing', 'done', 'its', 'not', 'but', 'out', 'off', 'too', 'very',
+]);
+
+function tokens(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9+#.]/g, ' ')
+    .split(/\s+/)
+    .map((token) => token.replace(/\.+$/g, ''))
+    .filter((token) => token.length > 2 && !STOPWORDS.has(token));
+}
+
+function clamp01(value: number): number {
+  return Math.max(0, Math.min(1, value));
+}
+
+export function computeMatch(profile: MatchProfile, job: MatchJob): MatchOutput {
+  const jobText = `${job.title} ${job.description} ${job.requirements ?? ''}`;
+  const jobTokens = new Set(tokens(jobText));
+
+  const profileText = `${profile.headline ?? ''} ${profile.summary ?? ''} ${profile.skills.join(' ')}`;
+  const profileTokens = new Set(tokens(profileText));
+
+  const skillMatches = profile.skills.filter((skill) => jobTokens.has(skill.toLowerCase()));
+  const keywords = [...jobTokens].filter((token) => profileTokens.has(token)).slice(0, 8);
+
+  const titleWords = new Set(tokens(job.title));
+  const headlineWords = new Set(tokens(profile.headline ?? ''));
+  const overlap = [...titleWords].filter((word) => headlineWords.has(word)).length;
+  const titleSimilarity = titleWords.size > 0 ? Math.min(1, overlap / titleWords.size) : 0;
+
+  const locationMatch = Boolean(
+    profile.location && job.location && profile.location.toLowerCase() === job.location.toLowerCase(),
+  );
+
+  const experienceMatches: string[] = [];
+  if (profile.yearsExperience && profile.yearsExperience >= 3) {
+    experienceMatches.push(`${profile.yearsExperience} years of experience`);
+  }
+
+  const score = clamp01(
+    skillMatches.length * 0.12 +
+      keywords.length * 0.05 +
+      titleSimilarity * 0.25 +
+      (locationMatch ? 0.15 : 0) +
+      (profile.yearsExperience ? Math.min(0.2, profile.yearsExperience * 0.03) : 0),
+  );
+
+  return {
+    score: Math.round(score * 1000) / 1000,
+    reasons: {
+      skillMatches,
+      experienceMatches,
+      locationMatch,
+      titleSimilarity: Math.round(titleSimilarity * 100) / 100,
+      keywords,
+    },
+  };
+}

@@ -1,0 +1,354 @@
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { api, ApiError } from '../../lib/api';
+import type { EmploymentType, JobStatus, WorkMode } from '../../lib/types';
+import Alert from '../../components/Alert';
+import Spinner from '../../components/Spinner';
+import ErrorState from '../../components/ErrorState';
+
+interface EmployerJob {
+  id: number;
+  title: string;
+  description: string;
+  requirements: string | null;
+  responsibilities: string | null;
+  employment_type: EmploymentType | null;
+  work_mode: WorkMode | null;
+  location: string | null;
+  city: string | null;
+  country: string | null;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: string;
+  status: JobStatus;
+  expires_at: string | null;
+}
+
+interface JobResponse {
+  job: EmployerJob;
+}
+
+const EMPLOYMENT_OPTIONS: Array<{ value: EmploymentType; label: string }> = [
+  { value: 'full_time', label: 'Full time' },
+  { value: 'part_time', label: 'Part time' },
+  { value: 'contract', label: 'Contract' },
+  { value: 'internship', label: 'Internship' },
+  { value: 'temporary', label: 'Temporary' },
+];
+
+const MODE_OPTIONS: Array<{ value: WorkMode; label: string }> = [
+  { value: 'remote', label: 'Remote' },
+  { value: 'hybrid', label: 'Hybrid' },
+  { value: 'onsite', label: 'On site' },
+];
+
+export default function EmployerJobEditor() {
+  const { id } = useParams<{ id: string }>();
+  const editing = Boolean(id);
+  const navigate = useNavigate();
+
+  const [loading, setLoading] = useState(editing);
+  const [notFound, setNotFound] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    title: '',
+    description: '',
+    requirements: '',
+    responsibilities: '',
+    employmentType: '' as '' | EmploymentType,
+    workMode: '' as '' | WorkMode,
+    location: '',
+    city: '',
+    country: '',
+    salaryMin: '',
+    salaryMax: '',
+    salaryCurrency: 'NGN',
+    status: 'draft' as 'draft' | 'published',
+    expiresAt: '',
+  });
+  const intent = useRef<'draft' | 'published'>('draft');
+
+  useEffect(() => {
+    if (!editing) return;
+    let cancelled = false;
+    async function load(): Promise<void> {
+      setLoading(true);
+      setNotFound(false);
+      try {
+        const data = await api<JobResponse>(`/employer/jobs/${id}`);
+        if (cancelled) return;
+        const job = data.job;
+        setForm({
+          title: job.title,
+          description: job.description,
+          requirements: job.requirements ?? '',
+          responsibilities: job.responsibilities ?? '',
+          employmentType: job.employment_type ?? '',
+          workMode: job.work_mode ?? '',
+          location: job.location ?? '',
+          city: job.city ?? '',
+          country: job.country ?? '',
+          salaryMin: job.salary_min != null ? String(job.salary_min) : '',
+          salaryMax: job.salary_max != null ? String(job.salary_max) : '',
+          salaryCurrency: job.salary_currency || 'NGN',
+          status: job.status === 'published' ? 'published' : 'draft',
+          expiresAt: job.expires_at ? job.expires_at.slice(0, 16) : '',
+        });
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 404) setNotFound(true);
+        else setError(err instanceof Error ? err.message : 'Failed to load job');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [editing, id]);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (form.title.trim().length < 3) {
+      setError('Job title must be at least 3 characters');
+      return;
+    }
+    if (form.description.trim().length < 10) {
+      setError('Description must be at least 10 characters');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const payload = {
+        title: form.title.trim(),
+        description: form.description,
+        requirements: form.requirements || null,
+        responsibilities: form.responsibilities || null,
+        employmentType: form.employmentType || null,
+        workMode: form.workMode || null,
+        location: form.location || null,
+        city: form.city || null,
+        country: form.country || null,
+        salaryMin: form.salaryMin ? Number(form.salaryMin) : null,
+        salaryMax: form.salaryMax ? Number(form.salaryMax) : null,
+        salaryCurrency: form.salaryCurrency,
+        status: intent.current,
+        expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : null,
+      };
+      if (editing) {
+        await api(`/employer/jobs/${id}`, { method: 'PATCH', body: payload });
+      } else {
+        await api('/employer/jobs', { method: 'POST', body: payload });
+      }
+      navigate('/employer/jobs');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save job');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <Spinner full />;
+  if (notFound) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16">
+        <ErrorState title="Job not found" message="This job does not exist or belongs to another employer." />
+        <div className="mt-4 text-center">
+          <Link to="/employer/jobs" className="btn-secondary">Back to jobs</Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+      <Link to="/employer/jobs" className="text-sm font-medium text-brand-600 hover:text-brand-700">
+        Back to jobs
+      </Link>
+      <div className="mt-4 mb-6">
+        <h1 className="text-2xl font-bold text-slate-900">{editing ? 'Edit job listing' : 'New job listing'}</h1>
+        <p className="mt-1 text-sm text-slate-500">
+          {editing ? 'Update the details of this listing.' : 'Fill in the role details. You can save a draft and publish later.'}
+        </p>
+      </div>
+
+      {error && <div className="mb-4"><Alert variant="error">{error}</Alert></div>}
+
+      <form onSubmit={submit} className="card px-5 py-5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label className="label" htmlFor="title">Job title</label>
+            <input
+              id="title"
+              className="input"
+              required
+              value={form.title}
+              onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))}
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="employmentType">Employment type</label>
+            <select
+              id="employmentType"
+              className="input"
+              value={form.employmentType}
+              onChange={(event) => setForm((prev) => ({ ...prev, employmentType: event.target.value as EmploymentType | '' }))}
+            >
+              <option value="">Not specified</option>
+              {EMPLOYMENT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="workMode">Work mode</label>
+            <select
+              id="workMode"
+              className="input"
+              value={form.workMode}
+              onChange={(event) => setForm((prev) => ({ ...prev, workMode: event.target.value as WorkMode | '' }))}
+            >
+              <option value="">Not specified</option>
+              {MODE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="location">Location</label>
+            <input
+              id="location"
+              className="input"
+              placeholder="State / Region"
+              value={form.location}
+              onChange={(event) => setForm((prev) => ({ ...prev, location: event.target.value }))}
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="city">City</label>
+            <input
+              id="city"
+              className="input"
+              value={form.city}
+              onChange={(event) => setForm((prev) => ({ ...prev, city: event.target.value }))}
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="country">Country</label>
+            <input
+              id="country"
+              className="input"
+              value={form.country}
+              onChange={(event) => setForm((prev) => ({ ...prev, country: event.target.value }))}
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="salaryMin">Salary min</label>
+            <input
+              id="salaryMin"
+              className="input"
+              type="number"
+              min="0"
+              value={form.salaryMin}
+              onChange={(event) => setForm((prev) => ({ ...prev, salaryMin: event.target.value }))}
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="salaryMax">Salary max</label>
+            <input
+              id="salaryMax"
+              className="input"
+              type="number"
+              min="0"
+              value={form.salaryMax}
+              onChange={(event) => setForm((prev) => ({ ...prev, salaryMax: event.target.value }))}
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="salaryCurrency">Currency</label>
+            <input
+              id="salaryCurrency"
+              className="input"
+              maxLength={3}
+              value={form.salaryCurrency}
+              onChange={(event) => setForm((prev) => ({ ...prev, salaryCurrency: event.target.value.toUpperCase() }))}
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="status">Status</label>
+            <select
+              id="status"
+              className="input"
+              value={form.status}
+              onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value as 'draft' | 'published' }))}
+            >
+              <option value="draft">Draft</option>
+              <option value="published">Published</option>
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="expiresAt">Application deadline</label>
+            <input
+              id="expiresAt"
+              className="input"
+              type="datetime-local"
+              value={form.expiresAt}
+              onChange={(event) => setForm((prev) => ({ ...prev, expiresAt: event.target.value }))}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="label" htmlFor="description">Description</label>
+            <textarea
+              id="description"
+              className="input min-h-32"
+              required
+              value={form.description}
+              onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="label" htmlFor="requirements">Requirements</label>
+            <textarea
+              id="requirements"
+              className="input min-h-24"
+              value={form.requirements}
+              onChange={(event) => setForm((prev) => ({ ...prev, requirements: event.target.value }))}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="label" htmlFor="responsibilities">Responsibilities</label>
+            <textarea
+              id="responsibilities"
+              className="input min-h-24"
+              value={form.responsibilities}
+              onChange={(event) => setForm((prev) => ({ ...prev, responsibilities: event.target.value }))}
+            />
+          </div>
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={saving}
+            onClick={() => { intent.current = form.status; }}
+          >
+            {saving ? 'Saving...' : 'Save'}
+          </button>
+          <button
+            type="submit"
+            className="btn-secondary"
+            disabled={saving}
+            onClick={() => { intent.current = 'published'; }}
+          >
+            {saving ? 'Saving...' : 'Publish'}
+          </button>
+          <Link to="/employer/jobs" className="btn-secondary">Cancel</Link>
+        </div>
+      </form>
+    </div>
+  );
+}

@@ -1,0 +1,16 @@
+venv) obedsonfield@cloudshell:~/activcv/agent (indigo-cider-273615)$ python main.py
+Traceback (most recent call last):
+  File "/home/obedsonfield/activcv/agent/main.py", line 21, in <module>
+    from app.services.background_jobs import start_background_jobs, stop_background_jobs
+  File "/home/obedsonfield/activcv/agent/app/services/background_jobs.py", line 208, in <module>
+    background_service = BackgroundJobService()
+                         ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/obedsonfield/activcv/agent/app/services/background_jobs.py", line 22, in __init__
+    self.db = Database.get_service_client()
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/obedsonfield/activcv/agent/app/core/database.py", line 31, in get_service_client
+    settings.SUPABASE_SERVICE_KEY
+  File "/home/obedsonfield/activcv/agent/venv/lib/python3.12/site-packages/pydantic/main.py", line 761, in __getattr__
+    raise AttributeError(f'{type(self).__name__!r} object has no attribute {item!r}')
+AttributeError: 'Settings' object has no attribute 'SUPABASE_SERVICE_KEY'. Did you mean: 'SUPABASE_SERVICE_ROLE_KEY'?
+(venv) obedsonfield@cloudshell:~/activcv/agent (indigo-cider-273615)$ 

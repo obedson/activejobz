@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { computeMatch } from '../src/utils/match.js';
+
+describe('computeMatch', () => {
+  const job = {
+    title: 'Senior TypeScript Engineer',
+    description: 'Build scalable web applications using TypeScript, React and Node.js.',
+    requirements: '5+ years of experience with TypeScript and React. Experience with REST APIs.',
+    location: 'Lagos',
+  };
+
+  it('awards a high score when skills, title and location align', () => {
+    const result = computeMatch(
+      {
+        skills: ['TypeScript', 'React', 'Node.js'],
+        yearsExperience: 6,
+        headline: 'Senior TypeScript Engineer',
+        summary: 'I build web applications with React and Node.js.',
+        location: 'Lagos',
+      },
+      job,
+    );
+    expect(result.score).toBeGreaterThan(0.5);
+    expect(result.reasons.skillMatches.map((s) => s.toLowerCase())).toEqual(
+      expect.arrayContaining(['typescript', 'react', 'node.js']),
+    );
+    expect(result.reasons.locationMatch).toBe(true);
+    expect(result.reasons.titleSimilarity).toBeGreaterThan(0);
+    expect(result.reasons.experienceMatches.length).toBeGreaterThan(0);
+  });
+
+  it('returns a low score for an unrelated profile', () => {
+    const result = computeMatch(
+      { skills: ['Gardening'], yearsExperience: 0, headline: null, summary: null, location: null },
+      job,
+    );
+    expect(result.score).toBeLessThan(0.2);
+    expect(result.reasons.skillMatches).toHaveLength(0);
+    expect(result.reasons.locationMatch).toBe(false);
+  });
+
+  it('never exceeds 1', () => {
+    const result = computeMatch(
+      {
+        skills: ['TypeScript', 'React', 'Node.js', 'REST', 'Web', 'Applications', 'Scalable', 'Experience'],
+        yearsExperience: 60,
+        headline: 'Senior TypeScript Engineer',
+        summary: job.description,
+        location: 'lagos',
+      },
+      job,
+    );
+    expect(result.score).toBeLessThanOrEqual(1);
+  });
+
+  it('is case-insensitive for location', () => {
+    const result = computeMatch(
+      { skills: [], yearsExperience: null, headline: null, summary: null, location: 'LAGOS' },
+      { title: 'Chef', description: 'Cook food', location: 'Lagos' },
+    );
+    expect(result.reasons.locationMatch).toBe(true);
+  });
+
+  it('ignores short tokens and stopwords when extracting keywords', () => {
+    const result = computeMatch(
+      { skills: [], yearsExperience: null, headline: 'the and for', summary: 'you will work', location: null },
+      { title: 'Chef', description: 'Cook delicious food', location: null },
+    );
+    expect(result.reasons.keywords).toEqual([]);
+  });
+});
