@@ -29,7 +29,7 @@ export const env = {
     port: readInt('DB_PORT', 3306),
     user: read('DB_USER', 'root'),
     password: read('DB_PASSWORD', ''),
-    database: read('DB_NAME', 'activcv'),
+    database: read('DB_NAME', 'activejobz'),
     connectionLimit: readInt('DB_CONNECTION_LIMIT', 10),
   },
 

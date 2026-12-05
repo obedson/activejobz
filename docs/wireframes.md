@@ -1,4 +1,4 @@
-# ActivCV - Wireframes and User Journeys
+# ActiveJobz - Wireframes and User Journeys
 
 Low-fidelity layouts for the capstone. Not pixel designs: they fix the information hierarchy,
 the navigation model and the states each screen must handle.
@@ -62,7 +62,7 @@ Every data screen handles: loading, empty, error and success-feedback states.
 ### Home (public)
 ```
 +---------------------------------------------------------------+
-| ActivCV                                        Login  Register|
+| ActiveJobz                                        Login  Register|
 +---------------------------------------------------------------+
 |  Find work that fits your profile                             |
 |  [ Search jobs ]  [ Browse as job seeker ] [ Post a job ]     |
@@ -246,7 +246,7 @@ Every data screen handles: loading, empty, error and success-feedback states.
 ### Login / Register
 ```
 +---------------------------------------------------------------+
-| ActivCV                                                       |
+| ActiveJobz                                                       |
 | [ Login | Register ]                                          |
 +---------------------------------------------------------------+
 | Email    [                ]                                   |

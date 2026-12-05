@@ -44,7 +44,7 @@ export default function Navbar() {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link to="/" className="flex items-center gap-2" onClick={() => setOpen(false)}>
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-sm font-bold text-white">A</span>
-          <span className="text-lg font-semibold text-slate-900">ActivCV</span>
+          <span className="text-lg font-semibold text-slate-900">ActiveJobz</span>
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex">

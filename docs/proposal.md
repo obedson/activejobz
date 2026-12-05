@@ -1,13 +1,13 @@
-# ActivCV - Project Proposal
+# ActiveJobz - Project Proposal
 
 **Project**: TECH4YOUTH Full-Stack Capstone - Project 4: Job Recruitment and Application Platform
-**Product name**: ActivCV
+**Product name**: ActiveJobz
 **Version**: 1.0 (capstone refactor)
 **Date**: 2026-12-04
 
 ## 1. Purpose
 
-ActivCV is a recruitment platform that connects employers with job seekers. Employers publish
+ActiveJobz is a recruitment platform that connects employers with job seekers. Employers publish
 vacancies and manage the hiring pipeline; job seekers build structured CV profiles, upload
 supporting documents, search and filter vacancies, and track the status of every application.
 

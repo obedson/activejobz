@@ -1,4 +1,4 @@
-# ActivCV - Job Recruitment & Application Platform
+# ActiveJobz - Job Recruitment & Application Platform
 
 AI-assisted recruitment platform connecting employers with job seekers. Employers post
 vacancies and review applicants; job seekers build rich CV profiles, upload documents,
@@ -51,7 +51,7 @@ React + React Router + Node.js/Express + MySQL stack.
 ## Repository structure
 
 ```
-activcv/
+activejobz/
 ├── frontend/            # React + Vite + React Router (TypeScript)
 ├── backend/             # Express + MySQL (TypeScript, ESM)
 │   └── src/
@@ -78,7 +78,7 @@ activcv/
 Create the database, then run the migration and seed from the backend:
 
 ```bash
-mysql -u root -p -e "CREATE DATABASE activcv CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mysql -u root -p -e "CREATE DATABASE activejobz CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 cd backend
 npm run migrate   # applies db/migrations/*.sql
 npm run seed      # demo accounts + sample jobs (skipped if users already exist)
@@ -141,7 +141,7 @@ Seeded by `npm run seed` (password `Demo@1234`):
 
 - `cd backend && npm test` runs the Vitest unit tests (schemas, JWT, pagination,
   match scoring, LLM client).
-- `tests/activcv.postman_collection.json` covers the full API. Import it into Postman,
+- `tests/activejobz.postman_collection.json` covers the full API. Import it into Postman,
   set `baseUrl`, then run the two login requests to populate `seekerToken` / `employerToken`.
 
 ## Deployment

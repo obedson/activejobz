@@ -1,4 +1,4 @@
-# ActivCV - Database Schema Design
+# ActiveJobz - Database Schema Design
 
 MySQL 8, InnoDB, utf8mb4 / utf8mb4_unicode_ci. All tables use an auto-increment `id` unless a
 natural key is clearer. Foreign keys are enforced with `ON DELETE CASCADE` where a child cannot

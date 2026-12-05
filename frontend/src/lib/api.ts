@@ -1,5 +1,5 @@
 const BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? '/api';
-const TOKEN_KEY = 'activcv_token';
+const TOKEN_KEY = 'activejobz_token';
 
 export class ApiError extends Error {
   readonly status: number;

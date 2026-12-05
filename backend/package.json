@@ -1,9 +1,9 @@
 {
-  "name": "activcv-backend",
+  "name": "activejobz-backend",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "ActivCV recruitment platform API (Express + MySQL)",
+  "description": "ActiveJobz recruitment platform API (Express + MySQL)",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",

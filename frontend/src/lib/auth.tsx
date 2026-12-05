@@ -22,7 +22,7 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
-const USER_KEY = 'activcv_user';
+const USER_KEY = 'activejobz_user';
 
 function loadStoredUser(): AuthUser | null {
   try {

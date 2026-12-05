@@ -1,4 +1,4 @@
--- ActivCV initial schema (MySQL 8, InnoDB, utf8mb4)
+-- ActiveJobz initial schema (MySQL 8, InnoDB, utf8mb4)
 
 SET NAMES utf8mb4;
 SET time_zone = '+00:00';

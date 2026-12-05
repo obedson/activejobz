@@ -1,4 +1,4 @@
-# ActivCV - API Reference
+# ActiveJobz - API Reference
 
 Base URL (development): `http://localhost:5000/api`
 Base URL (production): `https://<render-service>.onrender.com/api`

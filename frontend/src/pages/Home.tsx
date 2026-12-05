@@ -63,7 +63,7 @@ export default function Home() {
               Find work that fits your profile
             </h1>
             <p className="mt-4 text-lg text-slate-600">
-              ActivCV matches your skills and experience to the right roles, keeps your CV and
+              ActiveJobz matches your skills and experience to the right roles, keeps your CV and
               documents in one place, and tracks every application.
             </p>
             <form onSubmit={search} className="mt-8 flex flex-col gap-3 sm:flex-row">
