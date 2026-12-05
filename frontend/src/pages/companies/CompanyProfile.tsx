@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import EmptyState from '../../components/EmptyState';
 import ErrorState from '../../components/ErrorState';
+import Icon from '../../components/Icon';
 import JobCard from '../../components/JobCard';
 import Spinner from '../../components/Spinner';
 import { api, ApiError, formatApiError } from '../../lib/api';
@@ -73,48 +74,55 @@ export default function CompanyProfile() {
   const websiteHref = safeExternalUrl(company.website);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <Link to="/jobs" className="text-sm font-medium text-brand-600 hover:text-brand-700">Back to jobs</Link>
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      <Link to="/jobs" className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-on-primary-fixed-variant">
+        <Icon name="arrow_back" className="text-[18px]" />
+        Back to jobs
+      </Link>
 
-      <div className="card mt-4 px-6 py-6">
+      <div className="card p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
           <span
             aria-hidden="true"
-            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-xl font-bold text-brand-700"
+            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-outline-variant bg-surface-container-low font-display text-2xl font-bold text-primary"
           >
             {company.company_name.slice(0, 1).toUpperCase()}
           </span>
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold text-slate-900">{company.company_name}</h1>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
-              {company.industry && <span>{company.industry}</span>}
-              {company.company_size && <span>{company.company_size} employees</span>}
-              {company.location && <span>{company.location}</span>}
+            <h1 className="font-display text-2xl font-bold text-on-surface">{company.company_name}</h1>
+            <div className="mt-2 flex flex-wrap gap-2 text-xs text-on-surface-variant">
+              {company.industry && <span className="badge bg-surface-container-low text-on-surface-variant">{company.industry}</span>}
+              {company.company_size && <span className="badge bg-surface-container-low text-on-surface-variant">{company.company_size} employees</span>}
+              {company.location && <span className="badge bg-surface-container-low text-on-surface-variant">{company.location}</span>}
             </div>
             {websiteHref && (
               <a
                 href={websiteHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-2 inline-block text-sm font-medium text-brand-600 hover:text-brand-700"
+                className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:text-on-primary-fixed-variant"
               >
                 {websiteHref}
+                <Icon name="open_in_new" className="text-[15px]" />
               </a>
             )}
           </div>
         </div>
         {company.description && (
-          <p className="mt-5 whitespace-pre-line text-sm leading-6 text-slate-700">{company.description}</p>
+          <p className="mt-5 whitespace-pre-line border-t border-outline-variant/60 pt-5 text-sm leading-6 text-on-surface-variant">
+            {company.description}
+          </p>
         )}
       </div>
 
-      <section className="mt-8">
-        <h2 className="text-xl font-semibold text-slate-900">
-          Open roles <span className="text-sm font-normal text-slate-600">({jobs.length})</span>
+      <section>
+        <h2 className="font-display text-xl font-bold text-on-surface">
+          Open roles <span className="text-sm font-normal text-on-surface-variant tabular-nums">({jobs.length})</span>
         </h2>
         <div className="mt-4">
           {jobs.length === 0 ? (
             <EmptyState
+              icon="work_outline"
               title="No open roles"
               description={`${company.company_name} has no published openings right now.`}
             />

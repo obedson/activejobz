@@ -2,6 +2,9 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import EmptyState from '../../components/EmptyState';
 import ErrorState from '../../components/ErrorState';
+import Icon from '../../components/Icon';
+import MatchRing from '../../components/MatchRing';
+import PageHeader from '../../components/PageHeader';
 import Pagination from '../../components/Pagination';
 import Spinner from '../../components/Spinner';
 import StatusBadge from '../../components/StatusBadge';
@@ -107,16 +110,15 @@ export default function EmployerApplicants() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <Link to="/employer/jobs" className="text-sm font-medium text-brand-600 hover:text-brand-700">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      <Link to="/employer/jobs" className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-on-primary-fixed-variant">
+        <Icon name="arrow_back" className="text-[18px]" />
         Back to jobs
       </Link>
-      <div className="mt-4 mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">Applicants</h1>
-        <p className="mt-1 text-sm text-slate-600">{jobTitle || 'Loading job...'}</p>
-      </div>
 
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+      <PageHeader title="Applicants" subtitle={jobTitle || 'Loading job...'} />
+
+      <div className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
         <select
           className="input sm:w-48"
           value={status}
@@ -140,7 +142,7 @@ export default function EmployerApplicants() {
           />
           <button type="submit" className="btn-secondary">Search</button>
         </form>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm font-medium text-on-surface-variant tabular-nums">
           {(meta?.total ?? applications.length)} applicant{(meta?.total ?? applications.length) === 1 ? '' : 's'}
         </p>
       </div>
@@ -151,23 +153,28 @@ export default function EmployerApplicants() {
         <ErrorState message={error} onRetry={() => void loadAll()} />
       ) : applications.length === 0 ? (
         <EmptyState
+          icon="groups"
           title="No applicants found"
           description={status || search ? 'Try clearing the filters.' : 'No one has applied to this job yet.'}
         />
       ) : (
         <div className="card overflow-hidden">
-          <div className="divide-y divide-slate-100 md:hidden">
+          <div className="divide-y divide-outline-variant/60 md:hidden">
             {applications.map((application) => (
-              <div key={application.id} className="space-y-2 px-4 py-4">
+              <div key={application.id} className="space-y-3 px-4 py-4">
                 <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <Link to={`/employer/applications/${application.id}`} className="font-semibold text-slate-900 hover:text-brand-700">
-                      {application.seekerName ?? 'Applicant'}
-                    </Link>
-                    <p className="text-xs text-slate-600">
-                      Applied {formatDate(application.appliedAt)}
-                      {application.matchScore != null && ` · Match ${Math.round(application.matchScore * 100)}%`}
-                    </p>
+                  <div className="flex items-center gap-3">
+                    {application.matchScore != null && (
+                      <MatchRing score={application.matchScore} label="" size="sm" />
+                    )}
+                    <div>
+                      <Link to={`/employer/applications/${application.id}`} className="font-display font-semibold text-on-surface hover:text-primary">
+                        {application.seekerName ?? 'Applicant'}
+                      </Link>
+                      <p className="text-xs text-on-surface-variant">
+                        Applied {formatDate(application.appliedAt)}
+                      </p>
+                    </div>
                   </div>
                   <StatusBadge status={application.status} />
                 </div>
@@ -179,8 +186,8 @@ export default function EmployerApplicants() {
           </div>
 
           <div className="hidden overflow-x-auto md:block">
-            <table className="min-w-full divide-y divide-slate-100 text-sm">
-              <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+            <table className="min-w-full divide-y divide-outline-variant/70 text-sm">
+              <thead className="bg-surface-container-low text-left text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
                 <tr>
                   <th className="px-5 py-3">Applicant</th>
                   <th className="px-5 py-3">Match</th>
@@ -189,23 +196,23 @@ export default function EmployerApplicants() {
                   <th className="px-5 py-3"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-outline-variant/60">
                 {applications.map((application) => (
-                  <tr key={application.id} className="hover:bg-slate-50">
-                    <td className="px-5 py-3">
-                      <Link to={`/employer/applications/${application.id}`} className="font-medium text-slate-900 hover:text-brand-700">
+                  <tr key={application.id} className="transition-colors hover:bg-surface-container-low/50">
+                    <td className="px-5 py-3.5">
+                      <Link to={`/employer/applications/${application.id}`} className="font-semibold text-on-surface hover:text-primary">
                         {application.seekerName ?? 'Applicant'}
                       </Link>
-                      <p className="text-xs text-slate-600">{application.jobTitle}</p>
+                      <p className="text-xs text-on-surface-variant">{application.jobTitle}</p>
                     </td>
-                    <td className="px-5 py-3 text-slate-700">
+                    <td className="px-5 py-3.5 text-on-surface tabular-nums">
                       {application.matchScore != null ? `${Math.round(application.matchScore * 100)}%` : '-'}
                     </td>
-                    <td className="px-5 py-3"><StatusBadge status={application.status} /></td>
-                    <td className="px-5 py-3 text-slate-700">{formatDate(application.appliedAt)}</td>
-                    <td className="px-5 py-3 text-right">
+                    <td className="px-5 py-3.5"><StatusBadge status={application.status} /></td>
+                    <td className="px-5 py-3.5 text-on-surface-variant">{formatDate(application.appliedAt)}</td>
+                    <td className="px-5 py-3.5 text-right">
                       <Link to={`/employer/applications/${application.id}`} className="btn-secondary px-3 py-1.5 text-xs">
-                        View
+                        Review
                       </Link>
                     </td>
                   </tr>

@@ -7,7 +7,24 @@
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply bg-background font-sans text-on-surface antialiased;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+  user-select: none;
+  line-height: 1;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 @layer base {
@@ -16,33 +33,54 @@ body {
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    @apply outline-none ring-2 ring-brand-500 ring-offset-2;
+    @apply outline-none ring-2 ring-primary-container ring-offset-2 ring-offset-background;
   }
 }
 
 @layer components {
   .input {
-    @apply w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder-slate-500 outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-100 disabled:cursor-not-allowed disabled:bg-slate-100;
+    @apply w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 py-2 text-sm text-on-surface placeholder-outline outline-none transition duration-150 focus:border-primary focus:ring-2 focus:ring-primary-fixed disabled:cursor-not-allowed disabled:bg-surface-container-low disabled:text-on-surface-variant;
   }
   .label {
-    @apply mb-1.5 block text-sm font-medium text-slate-800;
+    @apply mb-1.5 block text-xs font-semibold tracking-wide text-on-surface;
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply btn bg-brand-600 text-white shadow-sm hover:bg-brand-700;
+    @apply btn bg-primary-container text-on-primary shadow-sm hover:bg-primary active:scale-[0.99];
   }
   .btn-secondary {
-    @apply btn border border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50 hover:text-slate-900;
+    @apply btn border border-outline-variant bg-surface-container-lowest text-on-surface shadow-sm hover:bg-surface-container-low hover:border-outline;
   }
   .btn-danger {
-    @apply btn bg-rose-600 text-white shadow-sm hover:bg-rose-700;
+    @apply btn bg-error text-on-error shadow-sm hover:bg-on-error-container;
+  }
+  .btn-ghost {
+    @apply btn text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface;
   }
   .card {
-    @apply rounded-xl border border-slate-200/90 bg-white shadow-sm;
+    @apply rounded-xl border border-outline-variant/80 bg-surface-container-lowest shadow-soft;
+  }
+  .card-interactive {
+    @apply card transition duration-150 hover:border-primary/40 hover:shadow-elevated;
   }
   .badge {
-    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold;
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold;
   }
+}
+
+@keyframes fadeInSlide {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeInSlide 180ms ease-out;
 }

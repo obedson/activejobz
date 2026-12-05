@@ -4,6 +4,8 @@ import Alert from '../../components/Alert';
 import ChangePasswordCard from '../../components/ChangePasswordCard';
 import ConfirmModal from '../../components/ConfirmModal';
 import ErrorState from '../../components/ErrorState';
+import Icon from '../../components/Icon';
+import PageHeader from '../../components/PageHeader';
 import Spinner from '../../components/Spinner';
 import { api, formatApiError } from '../../lib/api';
 import { usePageTitle } from '../../lib/useTitle';
@@ -23,6 +25,7 @@ interface FieldConfig {
 
 interface CrudSectionProps {
   title: string;
+  icon: string;
   items: SectionItem[];
   renderItem: (item: SectionItem) => React.ReactNode;
   itemLabel: (item: SectionItem) => string;
@@ -40,6 +43,7 @@ function nil(value: string): string | null {
 
 function CrudSection({
   title,
+  icon,
   items,
   renderItem,
   itemLabel,
@@ -122,21 +126,32 @@ function CrudSection({
   };
 
   return (
-    <section className="card px-5 py-5">
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+    <section className="card p-6">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-container text-primary">
+            <Icon name={icon} className="text-[19px]" />
+          </div>
+          <div>
+            <h2 className="font-display text-base font-semibold text-on-surface">{title}</h2>
+            <p className="text-xs text-on-surface-variant tabular-nums">
+              {items.length} entr{items.length === 1 ? 'y' : 'ies'}
+            </p>
+          </div>
+        </div>
         {!open && (
           <button type="button" className="btn-secondary px-3 py-1.5 text-xs" onClick={startAdd}>
+            <Icon name="add" className="text-[16px]" />
             Add entry
           </button>
         )}
       </div>
 
-      {notice && <div className="mt-3"><Alert variant="success">{notice}</Alert></div>}
-      {error && <div className="mt-3"><Alert variant="error">{error}</Alert></div>}
+      {notice && <div className="mt-4"><Alert variant="success">{notice}</Alert></div>}
+      {error && <div className="mt-4"><Alert variant="error">{error}</Alert></div>}
 
       {open ? (
-        <form onSubmit={submit} className="mt-4 space-y-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-4">
+        <form onSubmit={submit} className="mt-4 space-y-4 rounded-xl border border-outline-variant bg-surface-container-low/70 p-4">
           <div className="grid gap-3 sm:grid-cols-2">
             {fields.map((field) => (
               <div key={field.name} className={field.type === 'textarea' ? 'sm:col-span-2' : undefined}>
@@ -184,14 +199,14 @@ function CrudSection({
           </div>
         </form>
       ) : items.length === 0 ? (
-        <p className="mt-3 text-sm text-slate-600">{emptyLabel}</p>
+        <p className="mt-4 text-sm text-on-surface-variant">{emptyLabel}</p>
       ) : (
         <ul className="mt-4 space-y-3">
           {items.map((item) => {
             const label = itemLabel(item);
             return (
-              <li key={String(item.id)} className="rounded-lg border border-slate-100 px-4 py-3">
-                <div className="flex items-start justify-between gap-3">
+              <li key={String(item.id)} className="rounded-xl border border-outline-variant/80 bg-surface-container-low/40 px-4 py-3.5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">{renderItem(item)}</div>
                   <div className="flex shrink-0 items-center gap-2">
                     <button
@@ -243,7 +258,6 @@ export default function SeekerProfile() {
   const [notice, setNotice] = useState<string | null>(null);
   const [savingPersonal, setSavingPersonal] = useState(false);
   const [personalError, setPersonalError] = useState<string | null>(null);
-
   const [personal, setPersonal] = useState<FormState>({});
 
   const load = useCallback(async () => {
@@ -343,25 +357,32 @@ export default function SeekerProfile() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">My profile</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Build your profile once and reuse it for every application.
-          </p>
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      <PageHeader
+        title="My profile"
+        subtitle="Build your structured CV once and reuse it for every application."
+        actions={
+          <Link to="/discover?tab=interests" className="btn-secondary">
+            <Icon name="tune" className="text-[18px]" />
+            Edit AI job preferences
+          </Link>
+        }
+      />
+
+      {notice && <Alert variant="success">{notice}</Alert>}
+
+      <form onSubmit={savePersonal} className="card p-6">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-container text-primary">
+            <Icon name="badge" className="text-[19px]" />
+          </div>
+          <div>
+            <h2 className="font-display text-base font-semibold text-on-surface">Personal information</h2>
+            <p className="text-xs text-on-surface-variant">Visible to employers when you apply to a role.</p>
+          </div>
         </div>
-        <Link to="/discover?tab=interests" className="btn-secondary">
-          Edit AI job preferences
-        </Link>
-      </div>
-
-      {notice && <div className="mb-4"><Alert variant="success">{notice}</Alert></div>}
-
-      <form onSubmit={savePersonal} className="card px-5 py-5">
-        <h2 className="text-base font-semibold text-slate-900">Personal information</h2>
-        {personalError && <div className="mt-3"><Alert variant="error">{personalError}</Alert></div>}
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {personalError && <div className="mt-4"><Alert variant="error">{personalError}</Alert></div>}
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {personalFields.map((field) => (
             <div key={field.name}>
               <label className="label" htmlFor={`personal-${field.name}`}>{field.label}</label>
@@ -388,14 +409,15 @@ export default function SeekerProfile() {
             />
           </div>
         </div>
-        <button type="submit" className="btn-primary mt-4" disabled={savingPersonal}>
+        <button type="submit" className="btn-primary mt-5" disabled={savingPersonal}>
           {savingPersonal ? 'Saving...' : 'Save personal information'}
         </button>
       </form>
 
-      <div className="mt-6 space-y-6">
+      <div className="space-y-6">
         <CrudSection
           title="Education"
+          icon="school"
           items={profile.education}
           basePath="/profile/education"
           refresh={load}
@@ -436,11 +458,11 @@ export default function SeekerProfile() {
           })}
           renderItem={(item) => (
             <div>
-              <p className="text-sm font-semibold text-slate-900">{text(item.institution)}</p>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm font-semibold text-on-surface">{text(item.institution)}</p>
+              <p className="text-sm text-on-surface-variant">
                 {[text(item.degree), text(item.field_of_study)].filter(Boolean).join(' · ')}
               </p>
-              <p className="mt-0.5 text-xs text-slate-600">
+              <p className="mt-0.5 text-xs text-on-surface-variant">
                 {[text(item.start_date), text(item.end_date)].filter(Boolean).join(' – ') || 'Dates not set'}
                 {item.currently_enrolled ? ' (currently enrolled)' : ''}
               </p>
@@ -450,6 +472,7 @@ export default function SeekerProfile() {
 
         <CrudSection
           title="Work experience"
+          icon="work"
           items={profile.experience}
           basePath="/profile/experience"
           refresh={load}
@@ -490,16 +513,16 @@ export default function SeekerProfile() {
           })}
           renderItem={(item) => (
             <div>
-              <p className="text-sm font-semibold text-slate-900">{text(item.title)}</p>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm font-semibold text-on-surface">{text(item.title)}</p>
+              <p className="text-sm text-on-surface-variant">
                 {[text(item.company), text(item.location)].filter(Boolean).join(' · ')}
               </p>
-              <p className="mt-0.5 text-xs text-slate-600">
+              <p className="mt-0.5 text-xs text-on-surface-variant">
                 {[text(item.start_date), text(item.end_date)].filter(Boolean).join(' – ') || 'Dates not set'}
                 {item.currently_employed ? ' (current)' : ''}
               </p>
               {Array.isArray(item.achievements) && item.achievements.length > 0 && (
-                <ul className="mt-1 list-disc pl-5 text-xs text-slate-600">
+                <ul className="mt-1 list-disc pl-5 text-xs text-on-surface-variant">
                   {item.achievements.slice(0, 3).map((line, index) => (
                     <li key={index}>{text(line)}</li>
                   ))}
@@ -511,6 +534,7 @@ export default function SeekerProfile() {
 
         <CrudSection
           title="Skills"
+          icon="psychology"
           items={profile.skills}
           basePath="/profile/skills"
           refresh={load}
@@ -544,10 +568,10 @@ export default function SeekerProfile() {
           })}
           renderItem={(item) => (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold text-slate-900">{text(item.name)}</span>
-              {item.level ? <span className="badge bg-slate-100 text-slate-700">{text(item.level)}</span> : null}
+              <span className="text-sm font-semibold text-on-surface">{text(item.name)}</span>
+              {item.level ? <span className="badge bg-primary-fixed text-on-primary-fixed-variant">{text(item.level)}</span> : null}
               {item.years_experience != null && (
-                <span className="text-xs text-slate-600">{text(item.years_experience)} yrs</span>
+                <span className="text-xs text-on-surface-variant tabular-nums">{text(item.years_experience)} yrs</span>
               )}
             </div>
           )}
@@ -555,6 +579,7 @@ export default function SeekerProfile() {
 
         <CrudSection
           title="Certifications"
+          icon="workspace_premium"
           items={profile.certifications}
           basePath="/profile/certifications"
           refresh={load}
@@ -586,8 +611,8 @@ export default function SeekerProfile() {
           })}
           renderItem={(item) => (
             <div>
-              <p className="text-sm font-semibold text-slate-900">{text(item.name)}</p>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm font-semibold text-on-surface">{text(item.name)}</p>
+              <p className="text-sm text-on-surface-variant">
                 {[text(item.issuing_organization), text(item.issue_date)].filter(Boolean).join(' · ')}
               </p>
             </div>
@@ -596,6 +621,7 @@ export default function SeekerProfile() {
 
         <CrudSection
           title="Referees"
+          icon="contacts"
           items={profile.referees}
           basePath="/profile/referees"
           refresh={load}
@@ -627,11 +653,11 @@ export default function SeekerProfile() {
           })}
           renderItem={(item) => (
             <div>
-              <p className="text-sm font-semibold text-slate-900">{text(item.name)}</p>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm font-semibold text-on-surface">{text(item.name)}</p>
+              <p className="text-sm text-on-surface-variant">
                 {[text(item.title), text(item.company)].filter(Boolean).join(' · ')}
               </p>
-              <p className="mt-0.5 text-xs text-slate-600">
+              <p className="mt-0.5 text-xs text-on-surface-variant">
                 {[text(item.email), text(item.phone)].filter(Boolean).join(' · ')}
               </p>
             </div>
@@ -641,9 +667,9 @@ export default function SeekerProfile() {
         <ChangePasswordCard />
       </div>
 
-      <p className="mt-6 text-xs text-slate-600">
+      <p className="text-xs text-on-surface-variant">
         Want a tailored CV or cover letter?{' '}
-        <Link to="/jobs" className="font-medium text-brand-600">Open a job</Link> and use the AI tools on the apply panel.
+        <Link to="/jobs" className="font-semibold text-primary hover:text-on-primary-fixed-variant">Open a job</Link> and use the AI tools on the apply panel.
       </p>
     </div>
   );

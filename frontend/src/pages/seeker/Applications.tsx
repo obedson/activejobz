@@ -4,6 +4,8 @@ import Alert from '../../components/Alert';
 import ConfirmModal from '../../components/ConfirmModal';
 import EmptyState from '../../components/EmptyState';
 import ErrorState from '../../components/ErrorState';
+import Icon from '../../components/Icon';
+import MatchRing from '../../components/MatchRing';
 import PageHeader from '../../components/PageHeader';
 import Pagination from '../../components/Pagination';
 import Spinner from '../../components/Spinner';
@@ -92,17 +94,22 @@ export default function SeekerApplications() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <PageHeader
         title="My applications"
-        subtitle="Track every role you have applied to."
-        actions={<Link to="/jobs" className="btn-primary">Find jobs</Link>}
+        subtitle="Track every role you have applied to and follow employer updates."
+        actions={
+          <Link to="/jobs" className="btn-primary">
+            <Icon name="search" className="text-[18px]" />
+            Find jobs
+          </Link>
+        }
       />
 
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
         <form onSubmit={submitSearch} className="flex flex-wrap items-center gap-2">
           <input
-            className="input sm:w-56"
+            className="input sm:w-60"
             placeholder="Search job or company"
             aria-label="Search applications"
             value={searchInput}
@@ -123,13 +130,13 @@ export default function SeekerApplications() {
           </select>
           <button type="submit" className="btn-secondary">Search</button>
         </form>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm font-medium text-on-surface-variant tabular-nums">
           {(meta?.total ?? applications.length)} application{(meta?.total ?? applications.length) === 1 ? '' : 's'}
         </p>
       </div>
 
-      {notice && <div className="mb-4"><Alert variant="success">{notice}</Alert></div>}
-      {actionError && <div className="mb-4"><Alert variant="error">{actionError}</Alert></div>}
+      {notice && <Alert variant="success">{notice}</Alert>}
+      {actionError && <Alert variant="error">{actionError}</Alert>}
 
       {loading ? (
         <Spinner full />
@@ -137,27 +144,35 @@ export default function SeekerApplications() {
         <ErrorState message={error} onRetry={() => void load()} />
       ) : applications.length === 0 ? (
         <EmptyState
+          icon="assignment"
           title="No applications found"
           description={status || search ? 'No applications match these filters.' : 'Apply to a job to see it here.'}
           action={<Link to="/jobs" className="btn-primary">Browse jobs</Link>}
         />
       ) : (
         <div className="card overflow-hidden">
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-outline-variant/60">
             {applications.map((application) => (
-              <li key={application.id} className="px-5 py-4">
+              <li key={application.id} className="px-5 py-4 transition-colors hover:bg-surface-container-low/50">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0">
-                    <Link to={`/applications/${application.id}`} className="block truncate text-sm font-semibold text-slate-900 hover:text-brand-700">
-                      {application.jobTitle ?? application.job?.title ?? 'Job'}
-                    </Link>
-                    <p className="mt-0.5 text-xs text-slate-600">
-                      {application.companyName ?? application.job?.company?.name ?? 'Company'}
-                      {application.appliedAt && ` · Applied ${formatDate(application.appliedAt)}`}
-                      {application.matchScore != null && ` · Match ${Math.round(application.matchScore * 100)}%`}
-                    </p>
+                  <div className="flex min-w-0 items-center gap-4">
+                    {application.matchScore != null && (
+                      <MatchRing score={application.matchScore} label="" size="sm" />
+                    )}
+                    <div className="min-w-0">
+                      <Link
+                        to={`/applications/${application.id}`}
+                        className="block truncate font-display text-sm font-semibold text-on-surface hover:text-primary"
+                      >
+                        {application.jobTitle ?? application.job?.title ?? 'Job'}
+                      </Link>
+                      <p className="mt-0.5 text-xs text-on-surface-variant">
+                        {application.companyName ?? application.job?.company?.name ?? 'Company'}
+                        {application.appliedAt && ` · Applied ${formatDate(application.appliedAt)}`}
+                      </p>
+                    </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <StatusBadge status={application.status} />
                     <Link to={`/applications/${application.id}`} className="btn-secondary px-3 py-1.5 text-xs">
                       View

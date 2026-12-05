@@ -4,6 +4,7 @@ import Alert from '../../components/Alert';
 import ConfirmModal from '../../components/ConfirmModal';
 import EmptyState from '../../components/EmptyState';
 import ErrorState from '../../components/ErrorState';
+import Icon from '../../components/Icon';
 import PageHeader from '../../components/PageHeader';
 import Pagination from '../../components/Pagination';
 import Spinner from '../../components/Spinner';
@@ -37,10 +38,10 @@ const STATUS_OPTIONS: Array<{ value: JobStatus | ''; label: string }> = [
 ];
 
 const STATUS_STYLES: Record<string, string> = {
-  draft: 'bg-slate-100 text-slate-700',
-  published: 'bg-emerald-100 text-emerald-700',
+  draft: 'bg-surface-container text-on-surface-variant',
+  published: 'bg-tertiary-fixed/50 text-on-tertiary-fixed-variant',
   closed: 'bg-amber-100 text-amber-800',
-  archived: 'bg-slate-200 text-slate-700',
+  archived: 'bg-surface-container-highest text-on-surface-variant',
 };
 
 export default function EmployerJobs() {
@@ -124,14 +125,19 @@ export default function EmployerJobs() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <PageHeader
         title="My jobs"
         subtitle="Create, publish, close, and manage your job listings."
-        actions={<Link to="/employer/jobs/new" className="btn-primary">Post a job</Link>}
+        actions={
+          <Link to="/employer/jobs/new" className="btn-primary">
+            <Icon name="add" className="text-[18px]" />
+            Post a job
+          </Link>
+        }
       />
 
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
         <form onSubmit={submitSearch} className="flex flex-wrap items-center gap-2">
           <input
             className="input sm:w-56"
@@ -155,13 +161,13 @@ export default function EmployerJobs() {
           </select>
           <button type="submit" className="btn-secondary">Search</button>
         </form>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm font-medium text-on-surface-variant tabular-nums">
           {(meta?.total ?? jobs.length)} job{(meta?.total ?? jobs.length) === 1 ? '' : 's'}
         </p>
       </div>
 
-      {notice && <div className="mb-4"><Alert variant="success">{notice}</Alert></div>}
-      {actionError && <div className="mb-4"><Alert variant="error">{actionError}</Alert></div>}
+      {notice && <Alert variant="success">{notice}</Alert>}
+      {actionError && <Alert variant="error">{actionError}</Alert>}
 
       {loading ? (
         <Spinner full />
@@ -169,24 +175,25 @@ export default function EmployerJobs() {
         <ErrorState message={loadError} onRetry={() => void load()} />
       ) : jobs.length === 0 ? (
         <EmptyState
+          icon="work_history"
           title="No jobs found"
           description={status || search ? 'No jobs match these filters.' : 'Post your first job to start hiring.'}
           action={<Link to="/employer/jobs/new" className="btn-primary">Post a job</Link>}
         />
       ) : (
         <div className="card overflow-hidden">
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-outline-variant/60">
             {jobs.map((job) => (
-              <li key={job.id} className="px-5 py-4">
+              <li key={job.id} className="px-5 py-4 transition-colors hover:bg-surface-container-low/40">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="truncate text-sm font-semibold text-slate-900">{job.title}</h3>
-                      <span className={`badge ${STATUS_STYLES[job.status] ?? 'bg-slate-100 text-slate-700'}`}>
+                      <h3 className="truncate font-display text-sm font-semibold text-on-surface">{job.title}</h3>
+                      <span className={`badge uppercase ${STATUS_STYLES[job.status] ?? 'bg-surface-container text-on-surface-variant'}`}>
                         {job.status.replace('_', ' ')}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-600">
+                    <p className="mt-1 text-xs text-on-surface-variant tabular-nums">
                       {job.city ? `${job.city}, ` : ''}{job.location ?? 'Remote / Unspecified'}
                       {job.published_at && ` · Posted ${formatDate(job.published_at)}`}
                       {' · '}

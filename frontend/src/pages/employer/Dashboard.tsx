@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 import Alert from '../../components/Alert';
 import EmptyState from '../../components/EmptyState';
 import ErrorState from '../../components/ErrorState';
+import Icon from '../../components/Icon';
+import MatchRing from '../../components/MatchRing';
+import PageHeader from '../../components/PageHeader';
 import Spinner from '../../components/Spinner';
 import StatusBadge from '../../components/StatusBadge';
 import { api, formatApiError } from '../../lib/api';
@@ -72,71 +75,79 @@ export default function EmployerDashboard() {
   const { company, totals, recentApplications } = data;
 
   const stats = [
-    { label: 'Open jobs', value: company.open_jobs, to: '/employer/jobs' },
-    { label: 'Total applicants', value: totals.totalApplicants, to: '/employer/jobs' },
-    { label: 'Shortlisted', value: totals.shortlisted, to: '/employer/jobs' },
-    { label: 'Hired', value: totals.hired, to: '/employer/jobs' },
+    { label: 'Open jobs', value: company.open_jobs, to: '/employer/jobs', icon: 'work' },
+    { label: 'Total applicants', value: totals.totalApplicants, to: '/employer/jobs', icon: 'groups' },
+    { label: 'Shortlisted', value: totals.shortlisted, to: '/employer/jobs', icon: 'star' },
+    { label: 'Hired', value: totals.hired, to: '/employer/jobs', icon: 'how_to_reg' },
   ];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">{company.company_name || 'Your company'}</h1>
-          <p className="mt-1 text-sm text-slate-600">Hiring overview for your company.</p>
-        </div>
-        <Link to="/employer/jobs/new" className="btn-primary">Post a job</Link>
-      </div>
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      <PageHeader
+        title={company.company_name || 'Your company'}
+        subtitle="Hiring overview and applicant pipeline for your company."
+        actions={
+          <Link to="/employer/jobs/new" className="btn-primary">
+            <Icon name="add" className="text-[18px]" />
+            Post a job
+          </Link>
+        }
+      />
 
       {!company.company_name && (
-        <div className="mt-6">
-          <Alert variant="warning">
-            Your company profile is incomplete. Employers must complete their company profile before
-            posting jobs.{' '}
-            <Link to="/employer/company" className="font-semibold underline">Complete company profile</Link>
-          </Alert>
-        </div>
+        <Alert variant="warning">
+          Your company profile is incomplete. Employers must complete their company profile before posting jobs.{' '}
+          <Link to="/employer/company" className="font-semibold underline">Complete company profile</Link>
+        </Alert>
       )}
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat) => (
-          <Link key={stat.label} to={stat.to} className="card px-5 py-4 transition hover:border-brand-500">
-            <p className="text-sm text-slate-600">{stat.label}</p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">{stat.value}</p>
+          <Link key={stat.label} to={stat.to} className="card-interactive flex items-center justify-between p-5">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">{stat.label}</p>
+              <p className="mt-1.5 font-display text-2xl font-bold text-on-surface tabular-nums">{stat.value}</p>
+            </div>
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-surface-container text-primary">
+              <Icon name={stat.icon} className="text-[22px]" />
+            </div>
           </Link>
         ))}
       </div>
 
-      <section className="card mt-6 px-5 py-5">
+      <section className="card p-6">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900">Recent applicants</h2>
-          <Link to="/employer/jobs" className="text-sm font-medium text-brand-600 hover:text-brand-700">
-            View all jobs
+          <h2 className="font-display text-base font-semibold text-on-surface">Recent applicants</h2>
+          <Link to="/employer/jobs" className="text-xs font-semibold text-primary hover:text-on-primary-fixed-variant">
+            View all jobs →
           </Link>
         </div>
         <div className="mt-4">
           {recentApplications.length === 0 ? (
             <EmptyState
+              icon="groups"
               title="No applicants yet"
               description="Publish a job to start receiving applications."
               action={<Link to="/employer/jobs/new" className="btn-primary">Post a job</Link>}
             />
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-outline-variant/60">
               {recentApplications.map((applicant) => (
                 <li key={applicant.id}>
                   <Link
                     to={`/employer/applications/${applicant.id}`}
-                    className="flex items-center justify-between gap-3 py-3"
+                    className="flex items-center justify-between gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-surface-container-low/70"
                   >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-900">
-                        {applicant.first_name} {applicant.last_name}
-                      </p>
-                      <p className="truncate text-xs text-slate-600">
-                        {applicant.job_title}
-                        {applicant.match_score != null && ` · Match ${Math.round(applicant.match_score * 100)}%`}
-                      </p>
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      {applicant.match_score != null && (
+                        <MatchRing score={applicant.match_score} label="" size="sm" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-on-surface">
+                          {applicant.first_name} {applicant.last_name}
+                        </p>
+                        <p className="truncate text-xs text-on-surface-variant">{applicant.job_title}</p>
+                      </div>
                     </div>
                     <StatusBadge status={applicant.status} />
                   </Link>

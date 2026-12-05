@@ -36,7 +36,7 @@ export default function ConfirmModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-modal-title"
@@ -45,13 +45,13 @@ export default function ConfirmModal({
       }}
     >
       <div
-        className="card w-full max-w-md p-6 shadow-xl"
+        className="card animate-fade-in w-full max-w-md p-6 shadow-elevated"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 id="confirm-modal-title" className="text-lg font-semibold text-slate-900">
+        <h2 id="confirm-modal-title" className="font-display text-lg font-semibold text-on-surface">
           {title}
         </h2>
-        <p className="mt-2 text-sm text-slate-600">{message}</p>
+        <p className="mt-2 text-sm text-on-surface-variant">{message}</p>
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <button type="button" className="btn-secondary" onClick={onCancel} disabled={busy}>
             {cancelLabel}

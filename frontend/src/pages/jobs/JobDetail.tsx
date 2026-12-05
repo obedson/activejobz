@@ -2,6 +2,8 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Alert from '../../components/Alert';
 import ErrorState from '../../components/ErrorState';
+import Icon from '../../components/Icon';
+import MatchRing from '../../components/MatchRing';
 import Spinner from '../../components/Spinner';
 import { ApiError, api, downloadApiFile, formatApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -236,61 +238,83 @@ export default function JobDetail() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <Link to="/jobs" className="text-sm font-medium text-brand-600 hover:text-brand-700">
+    <div className="mx-auto max-w-7xl space-y-5 px-4 py-8 sm:px-6 lg:px-8">
+      <Link to="/jobs" className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-on-primary-fixed-variant">
+        <Icon name="arrow_back" className="text-[18px]" />
         Back to jobs
       </Link>
 
-      {saveError && <div className="mt-4"><Alert variant="error">{saveError}</Alert></div>}
-      {metaWarning && <div className="mt-4"><Alert variant="info">{metaWarning}</Alert></div>}
+      {saveError && <Alert variant="error">{saveError}</Alert>}
+      {metaWarning && <Alert variant="info">{metaWarning}</Alert>}
 
-      <div className="mt-4 grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <div className="card px-6 py-6">
+          <div className="card p-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <h1 className="text-2xl font-bold text-slate-900">{job.title}</h1>
+                <h1 className="font-display text-2xl font-bold text-on-surface sm:text-[28px]">{job.title}</h1>
                 {job.company && (
                   <Link
                     to={`/companies/${job.company.slug}`}
-                    className="mt-1 block text-sm font-medium text-brand-600 hover:text-brand-700"
+                    className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:text-on-primary-fixed-variant"
                   >
                     {job.company.name}
+                    <Icon name="open_in_new" className="text-[15px]" />
                   </Link>
                 )}
               </div>
               <button
                 type="button"
-                onClick={toggleSaved}
+                onClick={() => void toggleSaved()}
                 className="btn-secondary"
               >
+                <Icon name="bookmark" className="text-[18px]" filled={saved} />
                 {saved ? 'Saved' : 'Save job'}
               </button>
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
-              {job.location && <span>{job.city ? `${job.city}, ` : ''}{job.location}</span>}
-              {job.employment_type && <span>{EMPLOYMENT_LABELS[job.employment_type]}</span>}
-              {job.work_mode && <span>{WORK_MODE_LABELS[job.work_mode]}</span>}
-              <span>{formatMoney(job.salary_min, job.salary_max, job.salary_currency)}</span>
-              {job.published_at && <span>Posted {formatDate(job.published_at)}</span>}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {job.location && (
+                <span className="badge bg-surface-container-low text-on-surface-variant">
+                  <Icon name="location_on" className="text-[14px]" />
+                  {job.city ? `${job.city}, ` : ''}{job.location}
+                </span>
+              )}
+              {job.employment_type && (
+                <span className="badge bg-surface-container-low text-on-surface-variant">
+                  {EMPLOYMENT_LABELS[job.employment_type]}
+                </span>
+              )}
+              {job.work_mode && (
+                <span className="badge bg-primary-fixed/70 text-on-primary-fixed-variant">
+                  {WORK_MODE_LABELS[job.work_mode]}
+                </span>
+              )}
+              <span className="badge bg-tertiary-fixed/40 text-on-tertiary-fixed-variant tabular-nums">
+                {formatMoney(job.salary_min, job.salary_max, job.salary_currency)}
+              </span>
+              {job.published_at && (
+                <span className="badge bg-surface-container-low text-on-surface-variant">
+                  Posted {formatDate(job.published_at)}
+                </span>
+              )}
             </div>
 
-            <div className="mt-6 space-y-6">
+            <div className="mt-6 space-y-6 border-t border-outline-variant/60 pt-6">
               <section>
-                <h2 className="text-base font-semibold text-slate-900">About the role</h2>
-                <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-700">{job.description}</p>
+                <h2 className="font-display text-base font-semibold text-on-surface">About the role</h2>
+                <p className="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface-variant">{job.description}</p>
               </section>
               {job.requirements && (
                 <section>
-                  <h2 className="text-base font-semibold text-slate-900">Requirements</h2>
-                  <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-700">{job.requirements}</p>
+                  <h2 className="font-display text-base font-semibold text-on-surface">Requirements</h2>
+                  <p className="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface-variant">{job.requirements}</p>
                 </section>
               )}
               {job.responsibilities && (
                 <section>
-                  <h2 className="text-base font-semibold text-slate-900">Responsibilities</h2>
-                  <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-700">{job.responsibilities}</p>
+                  <h2 className="font-display text-base font-semibold text-on-surface">Responsibilities</h2>
+                  <p className="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface-variant">{job.responsibilities}</p>
                 </section>
               )}
             </div>
@@ -299,13 +323,13 @@ export default function JobDetail() {
 
         <div className="space-y-6">
           {applied ? (
-            <div className="card px-5 py-5">
+            <div className="card p-6">
               <Alert variant="success">You have already applied to this role.</Alert>
-              <Link to="/applications" className="btn-secondary mt-4 block text-center">View my applications</Link>
+              <Link to="/applications" className="btn-secondary mt-4 w-full text-center">View my applications</Link>
             </div>
           ) : isSeeker ? (
-            <form onSubmit={submitApplication} className="card px-5 py-5">
-              <h2 className="text-base font-semibold text-slate-900">Apply for this role</h2>
+            <form onSubmit={submitApplication} className="card p-6">
+              <h2 className="font-display text-base font-semibold text-on-surface">Apply for this role</h2>
 
               {applyError && <div className="mt-3"><Alert variant="error">{applyError}</Alert></div>}
 
@@ -327,8 +351,8 @@ export default function JobDetail() {
                     ))}
                 </select>
                 {documents.length === 0 && (
-                  <p className="mt-1 text-xs text-slate-600">
-                    Upload a CV in <Link to="/documents" className="font-medium text-brand-600">Documents</Link> before applying.
+                  <p className="mt-1.5 text-xs text-on-surface-variant">
+                    Upload a CV in <Link to="/documents" className="font-semibold text-primary">Documents</Link> before applying.
                   </p>
                 )}
               </div>
@@ -344,31 +368,37 @@ export default function JobDetail() {
                 />
               </div>
 
-              <div className="mt-4 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="btn-secondary px-3 py-1.5 text-xs"
-                  disabled={aiBusy !== null}
-                  onClick={() => runAi('analyze')}
-                >
-                  {aiBusy === 'analyze' ? 'Analyzing...' : 'Analyze fit'}
-                </button>
-                <button
-                  type="button"
-                  className="btn-secondary px-3 py-1.5 text-xs"
-                  disabled={aiBusy !== null}
-                  onClick={() => runAi('tailor-cv')}
-                >
-                  {aiBusy === 'tailor-cv' ? 'Generating...' : 'Tailor CV'}
-                </button>
-                <button
-                  type="button"
-                  className="btn-secondary px-3 py-1.5 text-xs"
-                  disabled={aiBusy !== null}
-                  onClick={() => runAi('cover-letter')}
-                >
-                  {aiBusy === 'cover-letter' ? 'Writing...' : 'Write cover letter'}
-                </button>
+              <div className="mt-4 rounded-xl border border-primary-fixed bg-surface-container-low/70 p-3.5">
+                <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-primary">
+                  <Icon name="auto_awesome" className="text-[16px]" />
+                  AI Career Assistants
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="btn-secondary px-3 py-1.5 text-xs"
+                    disabled={aiBusy !== null}
+                    onClick={() => void runAi('analyze')}
+                  >
+                    {aiBusy === 'analyze' ? 'Analyzing...' : 'Analyze fit'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary px-3 py-1.5 text-xs"
+                    disabled={aiBusy !== null}
+                    onClick={() => void runAi('tailor-cv')}
+                  >
+                    {aiBusy === 'tailor-cv' ? 'Generating...' : 'Tailor CV'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary px-3 py-1.5 text-xs"
+                    disabled={aiBusy !== null}
+                    onClick={() => void runAi('cover-letter')}
+                  >
+                    {aiBusy === 'cover-letter' ? 'Writing...' : 'Write cover letter'}
+                  </button>
+                </div>
               </div>
 
               {aiError && <div className="mt-3"><Alert variant="error">{aiError}</Alert></div>}
@@ -387,6 +417,7 @@ export default function JobDetail() {
                         ).catch((err) => setAiError(formatApiError(err, 'Download failed')))
                       }
                     >
+                      <Icon name="download" className="text-[16px]" />
                       Download {aiStatus.generatedDoc.fileName}
                     </button>
                   )}
@@ -394,19 +425,20 @@ export default function JobDetail() {
               )}
 
               {analysisResult && (
-                <div className="mt-3 rounded-lg border border-brand-200 bg-brand-50/70 p-3 text-xs text-slate-800">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-brand-700">AI Fit Analysis</span>
-                    <span className="badge bg-brand-600 text-white">
-                      {Math.round(analysisResult.match.score * 100)}% match
-                    </span>
+                <div className="mt-3 rounded-xl border border-primary-fixed bg-surface-container-low p-4 text-xs text-on-surface">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-display text-sm font-semibold text-primary">AI Fit Analysis</span>
+                    <MatchRing score={analysisResult.match.score} label="" size="sm" />
                   </div>
-                  <p className="mt-2 whitespace-pre-line leading-5 text-slate-700">{analysisResult.analysis}</p>
+                  <p className="mt-2 whitespace-pre-line leading-5 text-on-surface-variant">{analysisResult.analysis}</p>
                   {analysisResult.match.reasons.skillMatches.length > 0 && (
-                    <p className="mt-2 text-slate-600">
-                      <span className="font-medium text-slate-800">Matched skills:</span>{' '}
-                      {analysisResult.match.reasons.skillMatches.join(', ')}
-                    </p>
+                    <div className="mt-2.5 flex flex-wrap gap-1">
+                      {analysisResult.match.reasons.skillMatches.map((skill) => (
+                        <span key={skill} className="badge bg-tertiary-fixed/40 text-on-tertiary-fixed-variant">
+                          {skill}
+                        </span>
+                      ))}
+                    </div>
                   )}
                 </div>
               )}
@@ -416,17 +448,17 @@ export default function JobDetail() {
               </button>
             </form>
           ) : (
-            <div className="card px-5 py-5">
-              <h2 className="text-base font-semibold text-slate-900">Interested in this role?</h2>
-              <p className="mt-1 text-sm text-slate-600">Log in as a job seeker to apply.</p>
+            <div className="card p-6">
+              <h2 className="font-display text-base font-semibold text-on-surface">Interested in this role?</h2>
+              <p className="mt-1 text-sm text-on-surface-variant">Log in as a job seeker to apply and use AI tools.</p>
               <button type="button" onClick={requireLogin} className="btn-primary mt-4 w-full">Log in to apply</button>
-              <Link to="/register?role=job_seeker" className="btn-secondary mt-2 block text-center">Create an account</Link>
+              <Link to="/register?role=job_seeker" className="btn-secondary mt-2 w-full text-center">Create an account</Link>
             </div>
           )}
 
-          <div className="card px-5 py-5 text-sm text-slate-600">
-            <h2 className="text-base font-semibold text-slate-900">Hiring process</h2>
-            <ol className="mt-3 list-decimal space-y-1 pl-5 text-slate-600">
+          <div className="card p-6 text-sm text-on-surface-variant">
+            <h2 className="font-display text-base font-semibold text-on-surface">Hiring process</h2>
+            <ol className="mt-3 list-decimal space-y-1.5 pl-5">
               <li>Submit your application with a CV and cover letter.</li>
               <li>The employer reviews and updates your status.</li>
               <li>Track every status change under My applications.</li>

@@ -3,7 +3,9 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import Alert from '../../components/Alert';
 import EmptyState from '../../components/EmptyState';
 import ErrorState from '../../components/ErrorState';
+import Icon from '../../components/Icon';
 import JobCard from '../../components/JobCard';
+import PageHeader from '../../components/PageHeader';
 import Pagination from '../../components/Pagination';
 import Spinner from '../../components/Spinner';
 import { ApiError, api, buildQuery, formatApiError } from '../../lib/api';
@@ -136,20 +138,21 @@ export default function Jobs() {
   const resultCount = meta ? `${meta.total} result${meta.total === 1 ? '' : 's'}` : '';
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Jobs</h1>
-          <p className="mt-1 text-sm text-slate-600">Search open roles from verified employers.</p>
-        </div>
-        {user?.role === 'job_seeker' && (
-          <Link to="/discover" className="btn-secondary">
-            AI Job Search &amp; Tracked Boards
-          </Link>
-        )}
-      </div>
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      <PageHeader
+        title="Jobs"
+        subtitle="Search open roles from verified Active Jobs Zone employers."
+        actions={
+          user?.role === 'job_seeker' ? (
+            <Link to="/discover" className="btn-secondary">
+              <Icon name="auto_awesome" className="text-[18px] text-secondary" />
+              AI Job Search &amp; Tracked Boards
+            </Link>
+          ) : undefined
+        }
+      />
 
-      <form onSubmit={submit} className="card mt-6 grid gap-3 px-4 py-4 sm:grid-cols-2 lg:grid-cols-5">
+      <form onSubmit={submit} className="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="sm:col-span-2 lg:col-span-1">
           <label className="label" htmlFor="keyword">Keyword</label>
           <input
@@ -199,46 +202,51 @@ export default function Jobs() {
           </select>
         </div>
         <div className="flex items-end gap-2">
-          <button type="submit" className="btn-primary flex-1">Search</button>
+          <button type="submit" className="btn-primary flex-1">
+            <Icon name="search" className="text-[18px]" />
+            Search
+          </button>
           <button type="button" onClick={clearFilters} className="btn-secondary">Clear</button>
         </div>
       </form>
 
-      {toggleError && <div className="mt-4"><Alert variant="error">{toggleError}</Alert></div>}
+      {toggleError && <Alert variant="error">{toggleError}</Alert>}
 
-      <div className="mt-6">
+      <div>
         {loading ? (
           <Spinner full />
         ) : error ? (
           <ErrorState message={error} onRetry={() => void loadJobs()} />
         ) : jobs.length === 0 ? (
           <EmptyState
+            icon="search_off"
             title="No jobs found"
             description="Try different keywords or clear the filters."
             action={<button type="button" onClick={clearFilters} className="btn-secondary">Clear filters</button>}
           />
         ) : (
           <>
-            <p className="mb-3 text-sm text-slate-600">{resultCount}</p>
-            <div className="grid gap-4">
+            <p className="mb-3 text-sm font-medium text-on-surface-variant tabular-nums">{resultCount}</p>
+            <div className="grid gap-4 md:grid-cols-2">
               {jobs.map((job) => (
                 <JobCard
                   key={job.id}
                   job={job}
                   footer={
                     user?.role === 'job_seeker' ? (
-                      <div className="flex flex-wrap items-center gap-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
                         <button
                           type="button"
                           className="btn-secondary px-3 py-1.5 text-xs"
                           disabled={toggleBusy === job.id}
-                          onClick={() => toggleSave(job.id)}
+                          onClick={() => void toggleSave(job.id)}
                         >
+                          <Icon name="bookmark" className="text-[15px]" filled={savedIds.has(job.id)} />
                           {savedIds.has(job.id) ? 'Saved' : 'Save job'}
                         </button>
-                        {savedIds.has(job.id) && (
-                          <span className="text-xs text-slate-600">Find it under Saved jobs</span>
-                        )}
+                        <Link to={`/jobs/${job.id}`} className="text-xs font-semibold text-primary hover:text-on-primary-fixed-variant">
+                          Direct Apply →
+                        </Link>
                       </div>
                     ) : undefined
                   }
@@ -246,7 +254,7 @@ export default function Jobs() {
               ))}
             </div>
             {meta && (
-              <div className="mt-6 border-t border-slate-200">
+              <div className="card mt-6 overflow-hidden">
                 <Pagination
                   meta={meta}
                   onPageChange={(nextPage) => {

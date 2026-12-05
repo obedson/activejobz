@@ -4,6 +4,7 @@ import Alert from '../../components/Alert';
 import ConfirmModal from '../../components/ConfirmModal';
 import EmptyState from '../../components/EmptyState';
 import ErrorState from '../../components/ErrorState';
+import Icon from '../../components/Icon';
 import PageHeader from '../../components/PageHeader';
 import Spinner from '../../components/Spinner';
 import { api, downloadApiFile, formatApiError } from '../../lib/api';
@@ -133,49 +134,59 @@ export default function SeekerDocuments() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <PageHeader
-        title="Documents"
-        subtitle="Upload your CV, cover letters and portfolio files."
+        title="Document Vault"
+        subtitle="Upload your CV, cover letters, and portfolio files for quick reuse across applications."
       />
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <form onSubmit={upload} className="card h-fit px-5 py-5 lg:col-span-1">
-          <h2 className="text-base font-semibold text-slate-900">Upload a document</h2>
-          <p className="mt-1 text-xs text-slate-600">PDF, DOC, DOCX, PNG or JPG up to 10 MB.</p>
-
-          <div className="mt-4">
-            <label className="label" htmlFor="kind">Document type</label>
-            <select
-              id="kind"
-              className="input"
-              value={kind}
-              onChange={(event) => setKind(event.target.value as DocumentItem['kind'])}
-            >
-              {(Object.keys(KIND_LABELS) as DocumentItem['kind'][]).map((value) => (
-                <option key={value} value={value}>{KIND_LABELS[value]}</option>
-              ))}
-            </select>
+        <form onSubmit={upload} className="card h-fit p-6 lg:col-span-1">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-container text-primary">
+              <Icon name="upload_file" className="text-[19px]" />
+            </div>
+            <div>
+              <h2 className="font-display text-base font-semibold text-on-surface">Upload a document</h2>
+              <p className="text-xs text-on-surface-variant">PDF, DOC, DOCX, PNG or JPG up to 10 MB.</p>
+            </div>
           </div>
 
-          <div className="mt-4">
-            <label className="label" htmlFor="file">File</label>
-            <input
-              id="file"
-              ref={fileInput}
-              type="file"
-              className="input"
-              accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-            />
-          </div>
+          <div className="mt-5 space-y-4">
+            <div>
+              <label className="label" htmlFor="kind">Document type</label>
+              <select
+                id="kind"
+                className="input"
+                value={kind}
+                onChange={(event) => setKind(event.target.value as DocumentItem['kind'])}
+              >
+                {(Object.keys(KIND_LABELS) as DocumentItem['kind'][]).map((value) => (
+                  <option key={value} value={value}>{KIND_LABELS[value]}</option>
+                ))}
+              </select>
+            </div>
 
-          <button type="submit" className="btn-primary mt-5 w-full" disabled={uploading || !file}>
-            {uploading ? 'Uploading...' : 'Upload document'}
-          </button>
+            <div>
+              <label className="label" htmlFor="file">File</label>
+              <input
+                id="file"
+                ref={fileInput}
+                type="file"
+                className="input"
+                accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              />
+            </div>
+
+            <button type="submit" className="btn-primary w-full" disabled={uploading || !file}>
+              <Icon name="cloud_upload" className="text-[18px]" />
+              {uploading ? 'Uploading...' : 'Upload document'}
+            </button>
+          </div>
         </form>
 
-        <div className="lg:col-span-2">
-          {notice && <div className="mb-4"><Alert variant="success">{notice}</Alert></div>}
-          {actionError && <div className="mb-4"><Alert variant="error">{actionError}</Alert></div>}
+        <div className="space-y-4 lg:col-span-2">
+          {notice && <Alert variant="success">{notice}</Alert>}
+          {actionError && <Alert variant="error">{actionError}</Alert>}
 
           {loading ? (
             <Spinner full />
@@ -183,25 +194,35 @@ export default function SeekerDocuments() {
             <ErrorState message={loadError} onRetry={() => void load()} />
           ) : documents.length === 0 ? (
             <EmptyState
+              icon="folder_open"
               title="No documents yet"
               description="Upload your CV so employers can review your application."
             />
           ) : (
             <div className="card overflow-hidden">
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-outline-variant/60">
                 {documents.map((document) => (
-                  <li key={document.id} className="px-5 py-4">
+                  <li key={document.id} className="px-5 py-4 transition-colors hover:bg-surface-container-low/40">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-900">{document.file_name}</p>
-                        <p className="mt-0.5 text-xs text-slate-600">
-                          <span className="badge bg-slate-100 text-slate-700">{KIND_LABELS[document.kind]}</span>
-                          <span className="ml-2">{formatBytes(document.file_size)}</span>
-                          <span className="ml-2">{formatDate(document.created_at)}</span>
-                          {document.is_primary_cv ? (
-                            <span className="badge ml-2 bg-emerald-100 text-emerald-700">Primary CV</span>
-                          ) : null}
-                        </p>
+                      <div className="flex min-w-0 items-start gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-container-low text-primary">
+                          <Icon name="description" className="text-[20px]" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-on-surface">{document.file_name}</p>
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-on-surface-variant">
+                            <span className="badge bg-surface-container text-on-surface-variant">
+                              {KIND_LABELS[document.kind]}
+                            </span>
+                            <span className="tabular-nums">{formatBytes(document.file_size)}</span>
+                            <span>· {formatDate(document.created_at)}</span>
+                            {document.is_primary_cv ? (
+                              <span className="badge bg-tertiary-fixed/50 text-on-tertiary-fixed-variant">
+                                Primary CV
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <button
@@ -240,9 +261,12 @@ export default function SeekerDocuments() {
             </div>
           )}
 
-          <p className="mt-4 text-xs text-slate-600">
+          <p className="text-xs text-on-surface-variant">
             Need a tailored CV or cover letter?{' '}
-            <Link to="/jobs" className="font-medium text-brand-600">Open a job</Link> and use the AI tools on the apply panel.
+            <Link to="/jobs" className="font-semibold text-primary hover:text-on-primary-fixed-variant">
+              Open a job
+            </Link>{' '}
+            and use the AI tools on the apply panel.
           </p>
         </div>
       </div>

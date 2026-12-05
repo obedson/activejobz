@@ -2,14 +2,25 @@ import { Link } from 'react-router-dom';
 
 export default function Footer() {
   return (
-    <footer className="border-t border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-        <p className="font-medium text-slate-700">Active Jobs Zone — Job Recruitment &amp; Application Platform</p>
-        <div className="flex flex-wrap gap-4">
-          <Link to="/jobs" className="hover:text-slate-900">Browse jobs</Link>
-          <Link to="/billing" className="hover:text-slate-900">Plans &amp; Pricing</Link>
-          <Link to="/register" className="hover:text-slate-900">Create account</Link>
-        </div>
+    <footer className="mt-auto border-t border-outline-variant bg-surface-container-low">
+      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-6 text-sm text-on-surface-variant sm:px-6 md:flex-row lg:px-8">
+        <p className="text-xs font-medium text-on-surface-variant">
+          Active Jobs Zone (AJZ) — Job Recruitment &amp; Application Platform
+        </p>
+        <nav aria-label="Footer Navigation" className="flex flex-wrap items-center justify-center gap-6">
+          <Link to="/jobs" className="text-xs font-semibold text-on-surface-variant transition-colors hover:text-primary">
+            Browse Jobs
+          </Link>
+          <Link to="/billing" className="text-xs font-semibold text-on-surface-variant transition-colors hover:text-primary">
+            Plans &amp; Pricing
+          </Link>
+          <Link to="/register?role=employer" className="text-xs font-semibold text-on-surface-variant transition-colors hover:text-primary">
+            Employers
+          </Link>
+          <Link to="/register" className="text-xs font-semibold text-on-surface-variant transition-colors hover:text-primary">
+            Create account
+          </Link>
+        </nav>
       </div>
     </footer>
   );

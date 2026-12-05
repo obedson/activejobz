@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Alert from '../components/Alert';
 import ConfirmModal from '../components/ConfirmModal';
 import ErrorState from '../components/ErrorState';
+import Icon from '../components/Icon';
 import PageHeader from '../components/PageHeader';
 import Spinner from '../components/Spinner';
 import { api, formatApiError } from '../lib/api';
@@ -59,7 +60,6 @@ export default function Billing() {
     void load();
   }, [load]);
 
-  // Verify Paystack redirect callback (?reference=...)
   useEffect(() => {
     const reference = searchParams.get('reference') || searchParams.get('trxref');
     if (!reference || user?.role !== 'job_seeker') return;
@@ -136,7 +136,7 @@ export default function Billing() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <PageHeader
         title="Plans & Billing"
         subtitle="Upgrade your AI job discovery reach with Paystack. Downgrade to Free anytime."
@@ -147,19 +147,22 @@ export default function Billing() {
         }
       />
 
-      {notice && <div className="mb-4"><Alert variant="success">{notice}</Alert></div>}
-      {error && <div className="mb-4"><Alert variant="error">{error}</Alert></div>}
+      {notice && <Alert variant="success">{notice}</Alert>}
+      {error && <Alert variant="error">{error}</Alert>}
 
       {subscription && (
-        <div className="card mb-8 p-5">
+        <div className="card p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Current subscription</p>
-              <h2 className="mt-1 text-lg font-bold text-slate-900">
-                {subscription.planName}{' '}
-                <span className="badge ml-2 bg-brand-50 text-brand-700 uppercase">{subscription.planSlug}</span>
-              </h2>
-              <p className="mt-1 text-xs text-slate-600">
+              <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">Current subscription</p>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-lg font-bold text-on-surface">{subscription.planName}</h2>
+                <span className="badge bg-primary-fixed text-on-primary-fixed uppercase">
+                  <Icon name="verified" className="text-[13px]" filled />
+                  {subscription.planSlug}
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs text-on-surface-variant tabular-nums">
                 Tracked companies: {subscription.usage.followedCompanies}
                 {subscription.limits.maxFollowedCompanies != null ? ` / ${subscription.limits.maxFollowedCompanies}` : ' (unlimited)'}
                 {' · '}
@@ -189,23 +192,27 @@ export default function Billing() {
             <div
               key={plan.slug}
               className={cx(
-                'card flex flex-col justify-between p-6',
-                isHighlighted && 'border-brand-500 ring-2 ring-brand-100',
+                'card flex flex-col justify-between p-6 transition-shadow hover:shadow-elevated',
+                isHighlighted && 'border-primary ring-2 ring-primary-fixed',
               )}
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-lg font-bold text-slate-900">{plan.name}</h3>
-                  {isCurrent && <span className="badge bg-emerald-100 text-emerald-800">Current</span>}
+                  <h3 className="font-display text-lg font-bold text-on-surface">{plan.name}</h3>
+                  {isCurrent ? (
+                    <span className="badge bg-tertiary-fixed/50 text-on-tertiary-fixed-variant">Current</span>
+                  ) : isHighlighted ? (
+                    <span className="badge bg-primary-fixed text-on-primary-fixed">Popular</span>
+                  ) : null}
                 </div>
-                <p className="mt-1 text-sm text-slate-600">{plan.tagline}</p>
-                <p className="mt-4 text-2xl font-extrabold text-slate-900">
+                <p className="mt-1 text-sm text-on-surface-variant">{plan.tagline}</p>
+                <p className="mt-4 font-display text-2xl font-extrabold text-on-surface tabular-nums">
                   {formatPrice(plan.priceKobo, plan.currency)}
                 </p>
-                <ul className="mt-5 space-y-2.5 text-sm text-slate-700">
+                <ul className="mt-5 space-y-2.5 text-sm text-on-surface">
                   {plan.features.map((feat) => (
                     <li key={feat} className="flex items-start gap-2">
-                      <span aria-hidden="true" className="mt-0.5 text-emerald-600">✓</span>
+                      <Icon name="check_circle" className="mt-0.5 shrink-0 text-[17px] text-tertiary" filled />
                       <span>{feat}</span>
                     </li>
                   ))}

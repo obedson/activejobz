@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react';
 import Alert from './Alert';
+import Icon from './Icon';
 import { api, formatApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 
@@ -47,14 +48,21 @@ export default function ChangePasswordCard() {
   };
 
   return (
-    <section className="card px-5 py-5">
-      <h2 className="text-base font-semibold text-slate-900">Account security</h2>
-      <p className="mt-1 text-xs text-slate-600">Change your password to sign out older sessions.</p>
+    <section className="card p-6">
+      <div className="flex items-center gap-2.5">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-container text-primary">
+          <Icon name="lock" className="text-[19px]" />
+        </div>
+        <div>
+          <h2 className="font-display text-base font-semibold text-on-surface">Account security</h2>
+          <p className="text-xs text-on-surface-variant">Change your password to sign out older sessions.</p>
+        </div>
+      </div>
 
-      {notice && <div className="mt-3"><Alert variant="success">{notice}</Alert></div>}
-      {error && <div className="mt-3"><Alert variant="error">{error}</Alert></div>}
+      {notice && <div className="mt-4"><Alert variant="success">{notice}</Alert></div>}
+      {error && <div className="mt-4"><Alert variant="error">{error}</Alert></div>}
 
-      <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-3">
+      <form onSubmit={submit} className="mt-5 grid gap-4 sm:grid-cols-3">
         <div>
           <label className="label" htmlFor="sec-current-pw">Current password</label>
           <input

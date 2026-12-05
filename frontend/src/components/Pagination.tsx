@@ -20,14 +20,17 @@ export default function Pagination({ meta, onPageChange }: PaginationProps) {
   if (meta.total <= meta.limit) return null;
 
   return (
-    <nav className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 sm:px-6" aria-label="Pagination">
-      <p className="text-sm text-slate-600">
+    <nav
+      className="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant/80 px-4 py-3 sm:px-6"
+      aria-label="Pagination"
+    >
+      <p className="text-sm text-on-surface-variant tabular-nums">
         Page {meta.page} of {meta.totalPages} · {meta.total} result{meta.total === 1 ? '' : 's'}
       </p>
       <div className="flex flex-wrap items-center gap-1">
         <button
           type="button"
-          className="btn-secondary px-3 py-1.5"
+          className="btn-secondary px-3 py-1.5 text-xs"
           disabled={meta.page <= 1}
           onClick={() => onPageChange(meta.page - 1)}
         >
@@ -39,8 +42,10 @@ export default function Pagination({ meta, onPageChange }: PaginationProps) {
             type="button"
             aria-current={page === meta.page ? 'page' : undefined}
             className={cx(
-              'rounded-md px-3 py-1.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
-              page === meta.page ? 'bg-brand-600 text-white' : 'text-slate-700 hover:bg-slate-100',
+              'rounded-lg px-3 py-1.5 text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container',
+              page === meta.page
+                ? 'bg-primary-container text-on-primary'
+                : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface',
             )}
             onClick={() => onPageChange(page)}
           >
@@ -49,7 +54,7 @@ export default function Pagination({ meta, onPageChange }: PaginationProps) {
         ))}
         <button
           type="button"
-          className="btn-secondary px-3 py-1.5"
+          className="btn-secondary px-3 py-1.5 text-xs"
           disabled={meta.page >= meta.totalPages}
           onClick={() => onPageChange(meta.page + 1)}
         >

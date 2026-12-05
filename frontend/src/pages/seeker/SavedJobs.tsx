@@ -65,18 +65,19 @@ export default function SavedJobs() {
         <ErrorState message={error} onRetry={() => void load()} />
       ) : jobs.length === 0 ? (
         <EmptyState
+          icon="bookmark_border"
           title="No saved jobs"
           description="Save roles you are interested in and they will appear here."
           action={<Link to="/jobs" className="btn-primary">Browse jobs</Link>}
         />
       ) : (
-        <div className="grid gap-4">
+        <div className="grid gap-4 md:grid-cols-2">
           {jobs.map((job) => (
             <JobCard
               key={job.id}
               job={job}
               footer={
-                <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
                     className="btn-secondary px-3 py-1.5 text-xs"
@@ -85,8 +86,8 @@ export default function SavedJobs() {
                   >
                     {removingId === job.id ? 'Removing...' : 'Remove'}
                   </button>
-                  <Link to={`/jobs/${job.id}`} className="text-xs font-medium text-brand-600 hover:text-brand-700">
-                    View and apply
+                  <Link to={`/jobs/${job.id}`} className="text-xs font-semibold text-primary hover:text-on-primary-fixed-variant">
+                    View and apply →
                   </Link>
                 </div>
               }

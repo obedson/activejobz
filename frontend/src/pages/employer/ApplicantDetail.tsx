@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Alert from '../../components/Alert';
 import ErrorState from '../../components/ErrorState';
+import Icon from '../../components/Icon';
+import MatchRing from '../../components/MatchRing';
 import Spinner from '../../components/Spinner';
 import StatusBadge from '../../components/StatusBadge';
 import { ApiError, api, downloadApiFile, formatApiError } from '../../lib/api';
@@ -17,12 +19,12 @@ type Tab = 'profile' | 'documents' | 'cover' | 'match' | 'history';
 
 const STATUS_FLOW: ApplicationStatus[] = ['submitted', 'under_review', 'shortlisted', 'rejected', 'hired'];
 
-const TABS: Array<{ key: Tab; label: string }> = [
-  { key: 'profile', label: 'Profile' },
-  { key: 'documents', label: 'Documents' },
-  { key: 'cover', label: 'Cover letter' },
-  { key: 'match', label: 'Match analysis' },
-  { key: 'history', label: 'History' },
+const TABS: Array<{ key: Tab; label: string; icon: string }> = [
+  { key: 'profile', label: 'Profile', icon: 'person' },
+  { key: 'documents', label: 'Documents', icon: 'description' },
+  { key: 'cover', label: 'Cover letter', icon: 'article' },
+  { key: 'match', label: 'Match analysis', icon: 'analytics' },
+  { key: 'history', label: 'History', icon: 'history' },
 ];
 
 const text = (value: unknown): string => (value === null || value === undefined ? '' : String(value));
@@ -112,7 +114,7 @@ export default function EmployerApplicantDetail() {
   if (error && !application) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16">
-        <ErrorState message={error} onRetry={() => void load()} />
+        <ErrorState message={error ?? 'Failed to load application'} onRetry={() => void load()} />
       </div>
     );
   }
@@ -123,14 +125,16 @@ export default function EmployerApplicantDetail() {
   const history = [...(application.history ?? [])].reverse();
 
   const sectionList = (title: string, items: Array<Record<string, unknown>>, render: (item: Record<string, unknown>) => React.ReactNode) => (
-    <div className="mt-4">
-      <h3 className="text-sm font-semibold text-slate-900">{title} ({items.length})</h3>
+    <div className="mt-5">
+      <h3 className="font-display text-sm font-semibold text-on-surface">
+        {title} <span className="text-on-surface-variant tabular-nums">({items.length})</span>
+      </h3>
       {items.length === 0 ? (
-        <p className="mt-1 text-sm text-slate-600">None listed.</p>
+        <p className="mt-1.5 text-sm text-on-surface-variant">None listed.</p>
       ) : (
         <ul className="mt-2 space-y-2">
           {items.map((item, index) => (
-            <li key={String(item.id ?? index)} className="rounded-lg bg-slate-50 px-4 py-3 text-sm">
+            <li key={String(item.id ?? index)} className="rounded-xl bg-surface-container-low px-4 py-3 text-sm">
               {render(item)}
             </li>
           ))}
@@ -140,33 +144,33 @@ export default function EmployerApplicantDetail() {
   );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <Link to={`/employer/jobs/${application.job_id}/applicants`} className="text-sm font-medium text-brand-600 hover:text-brand-700">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      <Link
+        to={`/employer/jobs/${application.job_id}/applicants`}
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-on-primary-fixed-variant"
+      >
+        <Icon name="arrow_back" className="text-[18px]" />
         Back to applicants
       </Link>
 
-      <div className="card mt-4 px-6 py-6">
+      <div className="card p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">
+            <h1 className="font-display text-2xl font-bold text-on-surface">
               {application.seekerName ?? seeker?.name ?? 'Applicant'}
             </h1>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-on-surface-variant">
               {application.jobTitle ?? 'Job'}
               {application.appliedAt && ` · Applied ${formatDate(application.appliedAt)}`}
             </p>
-            {application.matchScore != null && (
-              <p className="mt-1 text-sm text-slate-600">
-                Match score: <span className="font-semibold text-slate-900">{Math.round(application.matchScore * 100)}%</span>
-              </p>
-            )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-4">
+            {application.matchScore != null && <MatchRing score={application.matchScore} />}
             <StatusBadge status={application.status} />
           </div>
         </div>
 
-        <div className="mt-5 border-t border-slate-100 pt-5">
+        <div className="mt-5 border-t border-outline-variant/60 pt-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="sm:w-56">
               <label className="label" htmlFor="status">Move to status</label>
@@ -197,7 +201,7 @@ export default function EmployerApplicantDetail() {
               {updating ? 'Updating...' : 'Update status'}
             </button>
           </div>
-          <p className="mt-2 text-xs text-slate-600">
+          <p className="mt-2 text-xs text-on-surface-variant">
             The candidate sees every status change and note in their application timeline.
           </p>
         </div>
@@ -206,7 +210,7 @@ export default function EmployerApplicantDetail() {
         {error && <div className="mt-4"><Alert variant="error">{error}</Alert></div>}
       </div>
 
-      <div className="mt-6 flex flex-wrap gap-1 border-b border-slate-200" role="tablist" aria-label="Applicant details">
+      <div className="flex flex-wrap gap-6 border-b border-outline-variant" role="tablist" aria-label="Applicant details">
         {TABS.map((item) => (
           <button
             key={item.key}
@@ -216,75 +220,76 @@ export default function EmployerApplicantDetail() {
             aria-controls={`panel-${item.key}`}
             type="button"
             className={cx(
-              'rounded-t-lg px-4 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+              'inline-flex items-center gap-2 border-b-2 pb-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container',
               tab === item.key
-                ? 'border-b-2 border-brand-600 text-brand-700'
-                : 'text-slate-600 hover:text-slate-900',
+                ? 'border-primary text-primary'
+                : 'border-transparent text-on-surface-variant hover:text-on-surface',
             )}
             onClick={() => setTab(item.key)}
           >
+            <Icon name={item.icon} className="text-[18px]" />
             {item.label}
           </button>
         ))}
       </div>
 
-      <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} className="card mt-4 px-6 py-6">
+      <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} className="card animate-fade-in p-6">
         {tab === 'profile' && (
           <div>
-            <h2 className="text-base font-semibold text-slate-900">Candidate profile</h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg bg-slate-50 px-4 py-3 text-sm">
-                <p className="text-slate-600">Email</p>
-                <p className="mt-1 font-medium text-slate-900">{seeker?.email ?? 'Not available'}</p>
+            <h2 className="font-display text-base font-semibold text-on-surface">Candidate profile</h2>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl bg-surface-container-low px-4 py-3 text-sm">
+                <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Email</p>
+                <p className="mt-1 font-medium text-on-surface">{seeker?.email ?? 'Not available'}</p>
               </div>
-              <div className="rounded-lg bg-slate-50 px-4 py-3 text-sm">
-                <p className="text-slate-600">Headline</p>
-                <p className="mt-1 font-medium text-slate-900">{text(profile?.headline) || 'Not set'}</p>
+              <div className="rounded-xl bg-surface-container-low px-4 py-3 text-sm">
+                <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Headline</p>
+                <p className="mt-1 font-medium text-on-surface">{text(profile?.headline) || 'Not set'}</p>
               </div>
-              <div className="rounded-lg bg-slate-50 px-4 py-3 text-sm">
-                <p className="text-slate-600">Location</p>
-                <p className="mt-1 font-medium text-slate-900">
+              <div className="rounded-xl bg-surface-container-low px-4 py-3 text-sm">
+                <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Location</p>
+                <p className="mt-1 font-medium text-on-surface">
                   {[text(profile?.city), text(profile?.location)].filter(Boolean).join(', ') || 'Not set'}
                 </p>
               </div>
-              <div className="rounded-lg bg-slate-50 px-4 py-3 text-sm">
-                <p className="text-slate-600">Experience</p>
-                <p className="mt-1 font-medium text-slate-900">
+              <div className="rounded-xl bg-surface-container-low px-4 py-3 text-sm">
+                <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Experience</p>
+                <p className="mt-1 font-medium text-on-surface">
                   {profile?.years_experience != null ? `${text(profile.years_experience)} years` : 'Not set'}
                   {text(profile?.current_title) ? ` · ${text(profile?.current_title)}` : ''}
                 </p>
               </div>
             </div>
             {text(profile?.summary) && (
-              <p className="mt-3 whitespace-pre-line rounded-lg bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">
+              <p className="mt-3 whitespace-pre-line rounded-xl bg-surface-container-low px-4 py-3 text-sm leading-6 text-on-surface">
                 {text(profile?.summary)}
               </p>
             )}
 
             {sectionList('Education', seeker?.education ?? [], (item) => (
               <div>
-                <p className="font-medium text-slate-900">{text(item.institution)}</p>
-                <p className="text-slate-700">{[text(item.degree), text(item.field_of_study)].filter(Boolean).join(' · ')}</p>
-                <p className="text-xs text-slate-600">{[text(item.start_date), text(item.end_date)].filter(Boolean).join(' – ')}</p>
+                <p className="font-semibold text-on-surface">{text(item.institution)}</p>
+                <p className="text-on-surface-variant">{[text(item.degree), text(item.field_of_study)].filter(Boolean).join(' · ')}</p>
+                <p className="text-xs text-on-surface-variant">{[text(item.start_date), text(item.end_date)].filter(Boolean).join(' – ')}</p>
               </div>
             ))}
             {sectionList('Work experience', seeker?.experience ?? [], (item) => (
               <div>
-                <p className="font-medium text-slate-900">{text(item.title)}</p>
-                <p className="text-slate-700">{[text(item.company), text(item.location)].filter(Boolean).join(' · ')}</p>
-                <p className="text-xs text-slate-600">{[text(item.start_date), text(item.end_date)].filter(Boolean).join(' – ')}</p>
+                <p className="font-semibold text-on-surface">{text(item.title)}</p>
+                <p className="text-on-surface-variant">{[text(item.company), text(item.location)].filter(Boolean).join(' · ')}</p>
+                <p className="text-xs text-on-surface-variant">{[text(item.start_date), text(item.end_date)].filter(Boolean).join(' – ')}</p>
               </div>
             ))}
             {sectionList('Skills', seeker?.skills ?? [], (item) => (
-              <p className="text-slate-700">
+              <p className="text-on-surface">
                 {text(item.name)}
-                {text(item.level) && <span className="ml-2 badge bg-slate-100 text-slate-700">{text(item.level)}</span>}
+                {text(item.level) && <span className="badge ml-2 bg-primary-fixed text-on-primary-fixed-variant">{text(item.level)}</span>}
               </p>
             ))}
             {sectionList('Certifications', seeker?.certifications ?? [], (item) => (
               <div>
-                <p className="font-medium text-slate-900">{text(item.name)}</p>
-                <p className="text-xs text-slate-600">{text(item.issuing_organization)}</p>
+                <p className="font-semibold text-on-surface">{text(item.name)}</p>
+                <p className="text-xs text-on-surface-variant">{text(item.issuing_organization)}</p>
               </div>
             ))}
           </div>
@@ -292,19 +297,19 @@ export default function EmployerApplicantDetail() {
 
         {tab === 'documents' && (
           <div>
-            <h2 className="text-base font-semibold text-slate-900">Attached application document</h2>
+            <h2 className="font-display text-base font-semibold text-on-surface">Attached application document</h2>
             {(seeker?.documents ?? []).length === 0 ? (
-              <p className="mt-3 text-sm text-slate-600">The candidate did not attach a CV document to this application.</p>
+              <p className="mt-3 text-sm text-on-surface-variant">The candidate did not attach a CV document to this application.</p>
             ) : (
-              <ul className="mt-4 space-y-2">
+              <ul className="mt-4 space-y-2.5">
                 {(seeker?.documents ?? []).map((document) => (
-                  <li key={String(document.id)} className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 px-4 py-3">
+                  <li key={String(document.id)} className="flex items-center justify-between gap-3 rounded-xl border border-outline-variant/80 bg-surface-container-low/40 px-4 py-3">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-900">{text(document.file_name)}</p>
-                      <p className="text-xs text-slate-600">
-                        <span className="badge bg-slate-100 text-slate-700">{text(document.kind)}</span>
+                      <p className="truncate text-sm font-semibold text-on-surface">{text(document.file_name)}</p>
+                      <p className="mt-0.5 text-xs text-on-surface-variant">
+                        <span className="badge bg-surface-container text-on-surface-variant">{text(document.kind)}</span>
                         {Number(document.is_primary_cv) === 1 && (
-                          <span className="badge ml-2 bg-emerald-100 text-emerald-700">Primary CV</span>
+                          <span className="badge ml-2 bg-tertiary-fixed/50 text-on-tertiary-fixed-variant">Primary CV</span>
                         )}
                       </p>
                     </div>
@@ -314,6 +319,7 @@ export default function EmployerApplicantDetail() {
                       className="btn-secondary px-3 py-1.5 text-xs"
                       onClick={() => void download(document)}
                     >
+                      <Icon name="download" className="text-[16px]" />
                       Download
                     </button>
                   </li>
@@ -325,56 +331,68 @@ export default function EmployerApplicantDetail() {
 
         {tab === 'cover' && (
           <div>
-            <h2 className="text-base font-semibold text-slate-900">Cover letter</h2>
+            <h2 className="font-display text-base font-semibold text-on-surface">Cover letter</h2>
             {text(application.coverLetter) ? (
-              <p className="mt-3 whitespace-pre-line rounded-lg bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">
+              <p className="mt-3 whitespace-pre-line rounded-xl bg-surface-container-low px-4 py-4 text-sm leading-6 text-on-surface">
                 {text(application.coverLetter)}
               </p>
             ) : (
-              <p className="mt-3 text-sm text-slate-600">The candidate did not include a cover letter.</p>
+              <p className="mt-3 text-sm text-on-surface-variant">The candidate did not include a cover letter.</p>
             )}
           </div>
         )}
 
         {tab === 'match' && (
           <div>
-            <h2 className="text-base font-semibold text-slate-900">Match analysis</h2>
-            <div className="mt-3 h-2 w-full max-w-md overflow-hidden rounded-full bg-slate-100">
-              <div
-                className={cx('h-full rounded-full', (application.matchScore ?? 0) >= 0.6 ? 'bg-emerald-600' : (application.matchScore ?? 0) >= 0.35 ? 'bg-amber-500' : 'bg-rose-500')}
-                style={{ width: `${Math.round((application.matchScore ?? 0) * 100)}%` }}
-              />
+            <h2 className="font-display text-base font-semibold text-on-surface">Match analysis</h2>
+            <div className="mt-4 flex items-center gap-4">
+              <MatchRing score={application.matchScore ?? 0} />
+              <div className="flex-1 max-w-md">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-surface-container-high">
+                  <div
+                    className={cx(
+                      'h-full rounded-full transition-all duration-300',
+                      (application.matchScore ?? 0) >= 0.6
+                        ? 'bg-tertiary'
+                        : (application.matchScore ?? 0) >= 0.35
+                        ? 'bg-primary-container'
+                        : 'bg-error',
+                    )}
+                    style={{ width: `${Math.round((application.matchScore ?? 0) * 100)}%` }}
+                  />
+                </div>
+                <p className="mt-2 text-sm text-on-surface-variant tabular-nums">
+                  Overall score: <span className="font-semibold text-on-surface">{Math.round((application.matchScore ?? 0) * 100)}%</span>
+                </p>
+              </div>
             </div>
-            <p className="mt-2 text-sm text-slate-700">
-              Score {Math.round((application.matchScore ?? 0) * 100)}%
-            </p>
             {application.matchReasons && (
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <div className="rounded-lg bg-slate-50 px-4 py-3 text-sm">
-                  <p className="text-slate-600">Matching skills</p>
-                  <p className="mt-1 font-medium text-slate-900">
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl bg-surface-container-low px-4 py-3 text-sm">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Matching skills</p>
+                  <p className="mt-1 font-medium text-on-surface">
                     {application.matchReasons.skillMatches.length > 0
                       ? application.matchReasons.skillMatches.join(', ')
                       : 'None'}
                   </p>
                 </div>
-                <div className="rounded-lg bg-slate-50 px-4 py-3 text-sm">
-                  <p className="text-slate-600">Experience</p>
-                  <p className="mt-1 font-medium text-slate-900">
+                <div className="rounded-xl bg-surface-container-low px-4 py-3 text-sm">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Experience</p>
+                  <p className="mt-1 font-medium text-on-surface">
                     {application.matchReasons.experienceMatches.length > 0
                       ? application.matchReasons.experienceMatches.join(', ')
                       : 'Not a strong match'}
                   </p>
                 </div>
-                <div className="rounded-lg bg-slate-50 px-4 py-3 text-sm">
-                  <p className="text-slate-600">Location</p>
-                  <p className="mt-1 font-medium text-slate-900">
+                <div className="rounded-xl bg-surface-container-low px-4 py-3 text-sm">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Location</p>
+                  <p className="mt-1 font-medium text-on-surface">
                     {application.matchReasons.locationMatch ? 'Matches the job location' : 'Different location'}
                   </p>
                 </div>
-                <div className="rounded-lg bg-slate-50 px-4 py-3 text-sm">
-                  <p className="text-slate-600">Keyword overlap</p>
-                  <p className="mt-1 font-medium text-slate-900">
+                <div className="rounded-xl bg-surface-container-low px-4 py-3 text-sm">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Keyword overlap</p>
+                  <p className="mt-1 font-medium text-on-surface">
                     {application.matchReasons.keywords.length > 0
                       ? application.matchReasons.keywords.join(', ')
                       : 'None'}
@@ -387,21 +405,19 @@ export default function EmployerApplicantDetail() {
 
         {tab === 'history' && (
           <div>
-            <h2 className="text-base font-semibold text-slate-900">Status history</h2>
+            <h2 className="font-display text-base font-semibold text-on-surface">Status history</h2>
             {history.length === 0 ? (
-              <p className="mt-3 text-sm text-slate-600">No status updates recorded.</p>
+              <p className="mt-3 text-sm text-on-surface-variant">No status updates recorded.</p>
             ) : (
-              <ol className="mt-4 space-y-4">
+              <ol className="mt-4 space-y-4 border-l-2 border-primary-fixed pl-4">
                 {history.map((entry) => (
-                  <li key={entry.id} className="flex gap-3">
-                    <span aria-hidden="true" className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-brand-600" />
-                    <div>
-                      <p className="text-sm font-medium text-slate-900">
-                        <StatusBadge status={entry.status} />
-                        <span className="ml-2 text-xs font-normal text-slate-600">{formatDate(entry.created_at)}</span>
-                      </p>
-                      {entry.note && <p className="mt-1 text-sm text-slate-700">{entry.note}</p>}
+                  <li key={entry.id} className="relative">
+                    <span aria-hidden="true" className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-primary-container ring-4 ring-surface-container-lowest" />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge status={entry.status} />
+                      <span className="text-xs text-on-surface-variant">{formatDate(entry.created_at)}</span>
                     </div>
+                    {entry.note && <p className="mt-1.5 text-sm text-on-surface">{entry.note}</p>}
                   </li>
                 ))}
               </ol>

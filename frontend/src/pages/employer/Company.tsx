@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import Alert from '../../components/Alert';
 import ChangePasswordCard from '../../components/ChangePasswordCard';
 import ErrorState from '../../components/ErrorState';
+import Icon from '../../components/Icon';
+import PageHeader from '../../components/PageHeader';
 import Spinner from '../../components/Spinner';
 import { api, formatApiError } from '../../lib/api';
 import { usePageTitle } from '../../lib/useTitle';
@@ -98,17 +100,15 @@ export default function EmployerCompany() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Company profile</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          This information appears on your public company page and job listings.
-        </p>
-      </div>
+      <PageHeader
+        title="Company profile"
+        subtitle="This information appears on your public company page and job listings."
+      />
 
       {notice && <Alert variant="success">{notice}</Alert>}
       {error && <Alert variant="error">{error}</Alert>}
 
-      <form onSubmit={save} className="card px-5 py-5">
+      <form onSubmit={save} className="card p-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="companyName">Company name</label>
@@ -170,11 +170,11 @@ export default function EmployerCompany() {
           </div>
         </div>
 
-        <label htmlFor="isPublished" className="mt-4 flex items-center gap-2 text-sm text-slate-700">
+        <label htmlFor="isPublished" className="mt-4 flex items-center gap-2 text-sm text-on-surface">
           <input
             id="isPublished"
             type="checkbox"
-            className="h-4 w-4 rounded border-slate-300"
+            className="h-4 w-4 rounded border-outline-variant text-primary focus:ring-primary-container"
             checked={form.isPublished}
             onChange={(event) => setForm((prev) => ({ ...prev, isPublished: event.target.checked }))}
           />
@@ -186,8 +186,12 @@ export default function EmployerCompany() {
             {saving ? 'Saving...' : 'Save company profile'}
           </button>
           {company?.company_slug && form.isPublished && (
-            <Link to={`/companies/${company.company_slug}`} className="text-sm font-medium text-brand-600 hover:text-brand-700">
+            <Link
+              to={`/companies/${company.company_slug}`}
+              className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:text-on-primary-fixed-variant"
+            >
               View public page
+              <Icon name="open_in_new" className="text-[16px]" />
             </Link>
           )}
         </div>

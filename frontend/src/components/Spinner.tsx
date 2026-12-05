@@ -1,8 +1,11 @@
 export default function Spinner({ full = false, label = 'Loading' }: { full?: boolean; label?: string }) {
   const spinner = (
-    <div className="flex items-center gap-3 text-slate-600" role="status" aria-live="polite">
-      <span aria-hidden="true" className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-brand-600" />
-      <span className="text-sm">{label}...</span>
+    <div className="flex items-center gap-3 text-on-surface-variant" role="status" aria-live="polite">
+      <span
+        aria-hidden="true"
+        className="h-5 w-5 animate-spin rounded-full border-2 border-primary-fixed border-t-primary"
+      />
+      <span className="text-sm font-medium">{label}...</span>
     </div>
   );
 

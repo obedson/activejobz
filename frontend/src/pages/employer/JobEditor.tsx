@@ -2,6 +2,8 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Alert from '../../components/Alert';
 import ErrorState from '../../components/ErrorState';
+import Icon from '../../components/Icon';
+import PageHeader from '../../components/PageHeader';
 import Spinner from '../../components/Spinner';
 import { ApiError, api, formatApiError } from '../../lib/api';
 import { usePageTitle } from '../../lib/useTitle';
@@ -191,20 +193,24 @@ export default function EmployerJobEditor() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-      <Link to="/employer/jobs" className="text-sm font-medium text-brand-600 hover:text-brand-700">
+    <div className="mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-6 lg:px-8">
+      <Link to="/employer/jobs" className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-on-primary-fixed-variant">
+        <Icon name="arrow_back" className="text-[18px]" />
         Back to jobs
       </Link>
-      <div className="mt-4 mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">{editing ? 'Edit job listing' : 'New job listing'}</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          {editing ? 'Update the details or lifecycle status of this listing.' : 'Fill in the role details. You can save a draft and publish later.'}
-        </p>
-      </div>
 
-      {error && <div className="mb-4"><Alert variant="error">{error}</Alert></div>}
+      <PageHeader
+        title={editing ? 'Edit job listing' : 'New job listing'}
+        subtitle={
+          editing
+            ? 'Update the details or lifecycle status of this listing.'
+            : 'Fill in the role details. You can save a draft and publish later.'
+        }
+      />
 
-      <form onSubmit={submit} className="card px-5 py-5">
+      {error && <Alert variant="error">{error}</Alert>}
+
+      <form onSubmit={submit} className="card p-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label className="label" htmlFor="title">Job title</label>
@@ -362,7 +368,7 @@ export default function EmployerJobEditor() {
           </div>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center gap-2">
+        <div className="mt-6 flex flex-wrap items-center gap-2">
           <button
             type="submit"
             className="btn-primary"

@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import ErrorState from '../components/ErrorState';
+import Icon from '../components/Icon';
 import JobCard from '../components/JobCard';
 import Spinner from '../components/Spinner';
 import { api, formatApiError } from '../lib/api';
@@ -59,40 +60,50 @@ export default function Home() {
 
   return (
     <div>
-      <section className="border-b border-slate-200 bg-gradient-to-b from-white to-slate-50/70">
+      <section className="border-b border-outline-variant bg-gradient-to-b from-surface-container-lowest via-background to-surface-container-low/70">
         <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
-          <div className="max-w-2xl">
-            <span className="inline-flex items-center rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
+          <div className="max-w-3xl">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-fixed px-3 py-1 text-xs font-semibold text-on-primary-fixed">
+              <Icon name="verified" className="text-[14px]" filled />
               Active Jobs Zone
             </span>
-            <h1 className="mt-4 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
+            <h1 className="mt-4 font-display text-3xl font-bold tracking-tight text-on-surface sm:text-5xl sm:leading-[1.12]">
               Find work that fits your profile
             </h1>
-            <p className="mt-4 text-lg leading-7 text-slate-600">
-              Active Jobs Zone matches your skills and experience to the right roles, keeps your CV and
-              documents in one place, and pairs employer vacancies with AI-assisted job discovery.
+            <p className="mt-4 max-w-2xl text-base leading-7 text-on-surface-variant sm:text-lg">
+              Active Jobs Zone matches your skills and experience to verified employer vacancies, keeps your CV and
+              documents in one vault, and pairs direct applications with AI-assisted job discovery.
             </p>
-            <form onSubmit={search} className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <input
-                className="input flex-1"
-                placeholder="Job title, skill or company"
-                value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
-                aria-label="Search jobs"
-              />
-              <button type="submit" className="btn-primary">Search jobs</button>
+
+            <form onSubmit={search} className="card mt-8 flex flex-col gap-2.5 p-2.5 sm:flex-row sm:items-center">
+              <div className="relative flex-1">
+                <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[20px] text-outline" />
+                <input
+                  className="w-full rounded-lg border-0 bg-transparent py-2.5 pl-10 pr-3 text-sm text-on-surface placeholder-outline focus:ring-0"
+                  placeholder="Job title, skill or company"
+                  value={keyword}
+                  onChange={(event) => setKeyword(event.target.value)}
+                  aria-label="Search jobs"
+                />
+              </div>
+              <button type="submit" className="btn-primary px-6 py-2.5">
+                Search jobs
+              </button>
             </form>
+
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
                 to={user ? (user.role === 'employer' ? '/employer' : '/dashboard') : '/register?role=job_seeker'}
                 className="btn-secondary"
               >
+                <Icon name="person" className="text-[18px] text-primary" />
                 {user?.role === 'employer' ? 'Employer dashboard' : user ? 'Seeker dashboard' : 'Browse as job seeker'}
               </Link>
               <Link
                 to={user?.role === 'employer' ? '/employer/jobs/new' : user ? '/discover' : '/register?role=employer'}
                 className="btn-secondary"
               >
+                <Icon name={user?.role === 'job_seeker' ? 'auto_awesome' : 'add_business'} className="text-[18px] text-secondary" />
                 {user?.role === 'employer' ? 'Post a job' : user ? 'AI Job Search' : 'Post a job'}
               </Link>
             </div>
@@ -102,9 +113,13 @@ export default function Home() {
 
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-xl font-semibold text-slate-900">Featured jobs</h2>
-          <Link to="/jobs" className="text-sm font-medium text-brand-600 hover:text-brand-700">
+          <div>
+            <h2 className="font-display text-xl font-bold text-on-surface">Featured jobs</h2>
+            <p className="mt-0.5 text-xs text-on-surface-variant">Latest published roles from verified employers.</p>
+          </div>
+          <Link to="/jobs" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:text-on-primary-fixed-variant">
             See all jobs
+            <Icon name="arrow_forward" className="text-[16px]" />
           </Link>
         </div>
         {loading ? (
@@ -112,7 +127,7 @@ export default function Home() {
         ) : error ? (
           <ErrorState message={error} onRetry={() => void load()} />
         ) : jobs.length === 0 ? (
-          <p className="card px-6 py-10 text-center text-sm text-slate-600">No open jobs yet. Check back soon.</p>
+          <p className="card px-6 py-10 text-center text-sm text-on-surface-variant">No open jobs yet. Check back soon.</p>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {jobs.map((job) => (
@@ -122,36 +137,41 @@ export default function Home() {
         )}
       </section>
 
-      <section className="border-t border-slate-200 bg-white">
+      <section className="border-t border-outline-variant bg-surface-container-lowest">
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-          <h2 className="mb-6 text-xl font-semibold text-slate-900">Hiring companies</h2>
+          <div className="mb-6">
+            <h2 className="font-display text-xl font-bold text-on-surface">Hiring companies</h2>
+            <p className="mt-0.5 text-xs text-on-surface-variant">Explore employer profiles and their open roles.</p>
+          </div>
           {loading ? (
             <Spinner />
           ) : error ? (
-            <p className="text-sm text-slate-600">Companies could not be loaded while offline.</p>
+            <p className="text-sm text-on-surface-variant">Companies could not be loaded right now.</p>
           ) : companies.length === 0 ? (
-            <p className="text-sm text-slate-600">No companies have published their profile yet.</p>
+            <p className="text-sm text-on-surface-variant">No companies have published their profile yet.</p>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {companies.map((company) => (
                 <Link
                   key={company.employer_id}
                   to={`/companies/${company.company_slug}`}
-                  className="card block px-5 py-4 transition hover:border-brand-500 hover:shadow-md"
+                  className="card-interactive block p-5"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3.5">
                     <span
                       aria-hidden="true"
-                      className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 text-sm font-bold text-brand-700"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-outline-variant bg-surface-container-low font-display text-base font-bold text-primary"
                     >
                       {company.company_name.slice(0, 1).toUpperCase()}
                     </span>
                     <div className="min-w-0">
-                      <h3 className="truncate font-semibold text-slate-900">{company.company_name}</h3>
-                      <p className="truncate text-xs text-slate-600">{company.industry ?? 'Company'}</p>
+                      <h3 className="truncate font-display text-base font-semibold text-on-surface">
+                        {company.company_name}
+                      </h3>
+                      <p className="truncate text-xs text-on-surface-variant">{company.industry ?? 'Company'}</p>
                     </div>
                   </div>
-                  <p className="mt-3 text-xs text-slate-600">
+                  <p className="mt-3.5 text-xs font-medium text-on-surface-variant tabular-nums">
                     {company.open_jobs ?? 0} open job{(company.open_jobs ?? 0) === 1 ? '' : 's'}
                     {company.location ? ` · ${company.location}` : ''}
                   </p>
@@ -162,18 +182,18 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="border-t border-slate-200">
+      <section className="border-t border-outline-variant">
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-          <div className="card flex flex-col items-start gap-4 bg-brand-600 px-6 py-8 text-white sm:flex-row sm:items-center sm:justify-between">
+          <div className="card flex flex-col items-start gap-4 border-primary/20 bg-gradient-to-r from-primary to-secondary px-6 py-8 text-on-primary sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-xl font-semibold">For employers</h2>
-              <p className="mt-1 text-sm text-brand-50">
-                Post a vacancy, review matched applicants and track your hiring pipeline.
+              <h2 className="font-display text-xl font-bold">For employers</h2>
+              <p className="mt-1 text-sm text-on-primary-container">
+                Post a vacancy, review matched applicants, and track your hiring pipeline end to end.
               </p>
             </div>
             <Link
               to={user?.role === 'employer' ? '/employer/jobs/new' : '/register?role=employer'}
-              className="btn bg-white text-brand-700 hover:bg-brand-50"
+              className="btn shrink-0 bg-surface-container-lowest text-primary hover:bg-surface-container-low"
             >
               {user?.role === 'employer' ? 'Post a job' : 'Create employer account'}
             </Link>

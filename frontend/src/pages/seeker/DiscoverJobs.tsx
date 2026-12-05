@@ -4,7 +4,8 @@ import Alert from '../../components/Alert';
 import ConfirmModal from '../../components/ConfirmModal';
 import EmptyState from '../../components/EmptyState';
 import ErrorState from '../../components/ErrorState';
-import PageHeader from '../../components/PageHeader';
+import Icon from '../../components/Icon';
+import MatchRing from '../../components/MatchRing';
 import Pagination from '../../components/Pagination';
 import Spinner from '../../components/Spinner';
 import { ApiError, api, buildQuery, formatApiError } from '../../lib/api';
@@ -18,7 +19,7 @@ import type {
   WorkMode,
 } from '../../lib/types';
 import { usePageTitle } from '../../lib/useTitle';
-import { cx, formatDate } from '../../lib/utils';
+import { WORK_MODE_LABELS, cx, formatDate, formatMoney } from '../../lib/utils';
 
 type Tab = 'feed' | 'trackers' | 'interests';
 
@@ -38,8 +39,13 @@ function addChip(current: string, chip: string): string {
   return list.join(', ');
 }
 
+function meterPct(used: number, limit: number | null): number {
+  if (limit === null || limit <= 0) return used > 0 ? 100 : 12;
+  return Math.min(100, Math.round((used / limit) * 100));
+}
+
 export default function DiscoverJobs() {
-  usePageTitle('AI Job Search');
+  usePageTitle('AI Job Search Hub');
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = (searchParams.get('tab') as Tab) || 'feed';
   const [tab, setTab] = useState<Tab>(['feed', 'trackers', 'interests'].includes(initialTab) ? initialTab : 'feed');
@@ -56,12 +62,10 @@ export default function DiscoverJobs() {
   const [notice, setNotice] = useState<string | null>(null);
   const [upsellBanner, setUpsellBanner] = useState<string | null>(null);
 
-  // Feed search & filters
   const [filterSearch, setFilterSearch] = useState('');
   const [filterMode, setFilterMode] = useState('');
   const [page, setPage] = useState(1);
 
-  // Live market search form
   const [marketKeyword, setMarketKeyword] = useState('');
   const [marketLocation, setMarketLocation] = useState('');
   const [marketRemoteOnly, setMarketRemoteOnly] = useState(false);
@@ -70,7 +74,6 @@ export default function DiscoverJobs() {
   const [rankingAi, setRankingAi] = useState(false);
   const [aiRanks, setAiRanks] = useState<Record<number, { score: number; reason: string }>>({});
 
-  // Tracker form
   const [companyName, setCompanyName] = useState('');
   const [careersUrl, setCareersUrl] = useState('');
   const [resolutionPreview, setResolutionPreview] = useState<{
@@ -81,7 +84,6 @@ export default function DiscoverJobs() {
   const [savingTracker, setSavingTracker] = useState(false);
   const [confirmTracker, setConfirmTracker] = useState<CompanyTracker | null>(null);
 
-  // Interests form
   const [rolesText, setRolesText] = useState('');
   const [skillsText, setSkillsText] = useState('');
   const [locationsText, setLocationsText] = useState('');
@@ -318,42 +320,165 @@ export default function DiscoverJobs() {
     setWorkModes((prev) => (prev.includes(mode) ? prev.filter((m) => m !== mode) : [...prev, mode]));
   };
 
+  const lastSynced = trackers
+    .map((t) => t.last_synced_at)
+    .filter((v): v is string => Boolean(v))
+    .sort()
+    .pop();
+
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <PageHeader
-        title="AI Job Search & Company Tracker"
-        subtitle="Combine verified Active Jobs Zone vacancies with live company ATS boards and market-wide discovery."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {subscription && (
-              <Link to="/billing" className="badge bg-brand-50 px-3 py-1.5 text-brand-700 hover:bg-brand-100">
-                Plan: {subscription.planName} ({subscription.planSlug.toUpperCase()})
-              </Link>
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      {/* Header + Tier Badge + Usage Meters (Stitch AI Job Search Hub) */}
+      <section className="card flex flex-col gap-5 p-6">
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+          <div>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="font-display text-2xl font-bold tracking-tight text-on-surface sm:text-[28px]">
+                AI Job Search Hub
+              </h1>
+              {subscription && (
+                <Link
+                  to="/billing"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-primary-fixed px-3 py-1 text-xs font-semibold text-on-primary-fixed transition-colors hover:bg-primary-fixed-dim"
+                >
+                  <Icon name="verified" className="text-[14px]" filled />
+                  {subscription.planName} Plan
+                </Link>
+              )}
+            </div>
+            <p className="mt-1 text-sm text-on-surface-variant">
+              Verified Active Jobs Zone employer roles paired with tracked ATS boards and market discovery.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {lastSynced && (
+              <span className="text-xs text-on-surface-variant">
+                Last synced {formatDate(lastSynced)}
+              </span>
             )}
-            <button type="button" className="btn-secondary" disabled={refreshing} onClick={() => void refreshBoards()}>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={refreshing}
+              onClick={() => void refreshBoards()}
+            >
+              <Icon name="sync" className={cx('text-[18px]', refreshing && 'animate-spin')} />
               {refreshing ? 'Refreshing...' : 'Refresh boards'}
             </button>
           </div>
-        }
-      />
+        </div>
 
-      {notice && <div className="mb-4"><Alert variant="success">{notice}</Alert></div>}
-      {error && <div className="mb-4"><Alert variant="error">{error}</Alert></div>}
+        {subscription && (
+          <div className="grid grid-cols-1 gap-4 border-t border-outline-variant/80 pt-4 md:grid-cols-3">
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="text-on-surface-variant">Tracked Companies</span>
+                <span className="text-on-surface tabular-nums">
+                  {subscription.usage.followedCompanies}
+                  {subscription.limits.maxFollowedCompanies != null
+                    ? ` / ${subscription.limits.maxFollowedCompanies}`
+                    : ' (Unlimited)'}
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container-high">
+                <div
+                  className="h-full rounded-full bg-primary-container transition-all duration-300"
+                  style={{ width: `${meterPct(subscription.usage.followedCompanies, subscription.limits.maxFollowedCompanies)}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="text-on-surface-variant">Weekly Market Searches</span>
+                <span className="text-on-surface tabular-nums">
+                  {subscription.limits.weeklyMarketSearches != null
+                    ? `${subscription.usage.weeklyMarketSearchesUsed} / ${subscription.limits.weeklyMarketSearches}`
+                    : `${subscription.usage.todayMarketSearches} today (Included)`}
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container-high">
+                <div
+                  className="h-full rounded-full bg-primary-container transition-all duration-300"
+                  style={{
+                    width: `${
+                      subscription.limits.weeklyMarketSearches != null
+                        ? meterPct(subscription.usage.weeklyMarketSearchesUsed, subscription.limits.weeklyMarketSearches)
+                        : 100
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="text-on-surface-variant">Daily Board Refreshes</span>
+                <span className="text-on-surface tabular-nums">
+                  {subscription.usage.todayTrackerRefreshes} / {subscription.limits.dailyRefreshLimit}
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container-high">
+                <div
+                  className="h-full rounded-full bg-primary-container transition-all duration-300"
+                  style={{ width: `${meterPct(subscription.usage.todayTrackerRefreshes, subscription.limits.dailyRefreshLimit)}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {subscription && subscription.planSlug !== 'premium' && (
+          <div className="flex flex-col justify-between gap-3 rounded-xl border border-primary-fixed bg-surface-container-low px-4 py-3 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-2.5">
+              <Icon name="bolt" className="text-[20px] text-primary" filled />
+              <p className="text-xs text-on-surface sm:text-sm">
+                {subscription.planSlug === 'free' ? (
+                  <>
+                    Want unlimited company trackers and daily market search?{' '}
+                    <span className="font-semibold">Upgrade to Pro or Premium</span>.
+                  </>
+                ) : (
+                  <>
+                    Unlock LinkedIn global search, 2x daily syncs, and{' '}
+                    <span className="font-semibold">LongCat AI Fit Ranking on Premium</span>.
+                  </>
+                )}
+              </p>
+            </div>
+            <Link to="/billing" className="btn-secondary shrink-0 self-start px-3 py-1.5 text-xs sm:self-auto">
+              Upgrade Plan
+            </Link>
+          </div>
+        )}
+      </section>
+
+      {notice && <Alert variant="success">{notice}</Alert>}
+      {error && <Alert variant="error">{error}</Alert>}
       {upsellBanner && (
-        <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" role="alert">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p>{upsellBanner}</p>
+            <div className="flex items-start gap-2.5">
+              <Icon name="workspace_premium" className="mt-0.5 text-[20px] text-amber-700" />
+              <p>{upsellBanner}</p>
+            </div>
             <Link to="/billing" className="btn-primary shrink-0">Upgrade plan</Link>
           </div>
         </div>
       )}
 
-      <div className="mb-6 flex flex-wrap gap-2 border-b border-slate-200" role="tablist" aria-label="AI Job Search sections">
+      {/* 3-Tab Hub Navigation */}
+      <div
+        className="flex items-center gap-6 overflow-x-auto border-b border-outline-variant"
+        role="tablist"
+        aria-label="AI Job Search sections"
+      >
         {([
-          { id: 'feed', label: 'Job Feed & Market Search' },
-          { id: 'trackers', label: `Company Trackers (${trackers.length})` },
-          { id: 'interests', label: 'Job Preferences & Interests' },
-        ] as Array<{ id: Tab; label: string }>).map((item) => (
+          { id: 'feed', label: 'Job Feed & Market Search', icon: 'travel_explore' },
+          { id: 'trackers', label: `Company Trackers (${trackers.length})`, icon: 'corporate_fare' },
+          { id: 'interests', label: 'Job Preferences & Interests', icon: 'tune' },
+        ] as Array<{ id: Tab; label: string; icon: string }>).map((item) => (
           <button
             key={item.id}
             type="button"
@@ -361,12 +486,13 @@ export default function DiscoverJobs() {
             aria-selected={tab === item.id}
             onClick={() => switchTab(item.id)}
             className={cx(
-              'rounded-t-lg px-4 py-2.5 text-sm font-semibold transition',
+              'inline-flex items-center gap-2 whitespace-nowrap border-b-2 pb-3 text-sm font-semibold transition-colors',
               tab === item.id
-                ? 'border-b-2 border-brand-600 text-brand-700'
-                : 'text-slate-600 hover:text-slate-900',
+                ? 'border-primary text-primary'
+                : 'border-transparent text-on-surface-variant hover:text-on-surface',
             )}
           >
+            <Icon name={item.icon} className="text-[18px]" />
             {item.label}
           </button>
         ))}
@@ -375,12 +501,12 @@ export default function DiscoverJobs() {
       {loading ? (
         <Spinner full />
       ) : tab === 'feed' ? (
-        <div className="space-y-6">
-          <form onSubmit={runMarketSearch} className="card p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="animate-fade-in space-y-6">
+          <form onSubmit={runMarketSearch} className="card p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold text-slate-900">Run live market search</h2>
-                <p className="text-xs text-slate-600">
+                <h2 className="font-display text-base font-semibold text-on-surface">Run live market search</h2>
+                <p className="mt-0.5 text-xs text-on-surface-variant">
                   {subscription?.planSlug === 'free'
                     ? `Free teaser: ${subscription.usage.weeklyMarketSearchesUsed} of ${subscription.limits.weeklyMarketSearches ?? 5} weekly searches used.`
                     : subscription?.planSlug === 'pro'
@@ -388,16 +514,15 @@ export default function DiscoverJobs() {
                     : 'Premium Priority: Pro boards + LinkedIn global & broad company search.'}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="btn-secondary text-xs"
-                  disabled={rankingAi}
-                  onClick={() => void rankWithAi()}
-                >
-                  {rankingAi ? 'Ranking...' : 'AI Rank Matches (Premium)'}
-                </button>
-              </div>
+              <button
+                type="button"
+                className="btn-secondary text-xs"
+                disabled={rankingAi}
+                onClick={() => void rankWithAi()}
+              >
+                <Icon name="auto_awesome" className="text-[16px] text-secondary" />
+                {rankingAi ? 'Ranking...' : 'AI Rank Matches (Premium)'}
+              </button>
             </div>
 
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -424,16 +549,18 @@ export default function DiscoverJobs() {
                 />
               </div>
               <div className="flex flex-col justify-end gap-2">
-                <label htmlFor="mkt-remote" className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                <label htmlFor="mkt-remote" className="flex items-center gap-2 text-xs font-medium text-on-surface-variant">
                   <input
                     id="mkt-remote"
                     type="checkbox"
+                    className="h-4 w-4 rounded border-outline-variant text-primary focus:ring-primary-container"
                     checked={marketRemoteOnly}
                     onChange={(e) => setMarketRemoteOnly(e.target.checked)}
                   />
                   Remote only
                 </label>
                 <button type="submit" className="btn-primary" disabled={searchingMarket}>
+                  <Icon name="search" className="text-[18px]" />
                   {searchingMarket ? 'Searching...' : 'Search external boards'}
                 </button>
               </div>
@@ -443,7 +570,7 @@ export default function DiscoverJobs() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2">
               <input
-                className="input sm:w-56"
+                className="input sm:w-60"
                 placeholder="Filter saved results"
                 aria-label="Filter discovered jobs"
                 value={filterSearch}
@@ -467,35 +594,67 @@ export default function DiscoverJobs() {
                 <option value="onsite">On site</option>
               </select>
             </div>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-on-surface-variant tabular-nums">
               {meta?.total ?? externalJobs.length} external listing{(meta?.total ?? externalJobs.length) === 1 ? '' : 's'}
-              {internalJobs.length > 0 && ` · ${internalJobs.length} Active Jobs Zone employer role${internalJobs.length === 1 ? '' : 's'}`}
+              {internalJobs.length > 0 && ` · ${internalJobs.length} Active Jobs Zone role${internalJobs.length === 1 ? '' : 's'}`}
             </p>
           </div>
 
           {internalJobs.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-600">
-                Active Jobs Zone Employer Vacancies
-              </h2>
-              <div className="grid gap-3 md:grid-cols-2">
-                {internalJobs.map((job) => (
-                  <Link key={job.id} to={`/jobs/${job.id}`} className="card block p-4 transition hover:border-brand-500">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="font-semibold text-slate-900">{job.title}</h3>
-                        <p className="text-xs text-slate-600">{job.company?.name ?? job.companyName ?? 'Employer'}</p>
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+                  Active Jobs Zone Employer Vacancies
+                </h2>
+                <Link to="/jobs" className="text-xs font-semibold text-primary hover:text-on-primary-fixed-variant">
+                  View all vacancies →
+                </Link>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                {internalJobs.map((job) => {
+                  const company = job.company?.name ?? job.companyName ?? 'Employer';
+                  return (
+                    <article key={job.id} className="card-interactive flex flex-col justify-between gap-4 p-5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-start gap-3">
+                          <div
+                            aria-hidden="true"
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-outline-variant bg-surface-container-low font-display text-sm font-bold text-primary"
+                          >
+                            {company.slice(0, 1).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="truncate font-display text-base font-semibold text-on-surface">{job.title}</h3>
+                            <p className="truncate text-xs text-on-surface-variant">
+                              {company}
+                              {job.location ? ` · ${job.location}` : ''}
+                              {job.work_mode ? ` (${WORK_MODE_LABELS[job.work_mode]})` : ''}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="badge shrink-0 bg-tertiary-fixed/40 text-on-tertiary-fixed-variant">
+                          Direct Employer
+                        </span>
                       </div>
-                      <span className="badge bg-brand-50 text-brand-700">Direct Apply</span>
-                    </div>
-                  </Link>
-                ))}
+
+                      <div className="flex items-center justify-between border-t border-outline-variant/60 pt-3">
+                        <span className="text-xs font-medium text-on-surface-variant tabular-nums">
+                          {formatMoney(job.salary_min, job.salary_max, job.salary_currency)}
+                        </span>
+                        <Link to={`/jobs/${job.id}`} className="btn-primary px-3.5 py-1.5 text-xs">
+                          Direct Apply
+                        </Link>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             </section>
           )}
 
           {externalJobs.length === 0 ? (
             <EmptyState
+              icon="travel_explore"
               title="No external listings cached yet"
               description="Add a company board under Company Trackers or run a live market search above."
               action={
@@ -505,73 +664,97 @@ export default function DiscoverJobs() {
               }
             />
           ) : (
-            <div className="space-y-3">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-600">
+            <section className="space-y-3">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
                 Tracked &amp; Discovered External Listings
               </h2>
-              {externalJobs.map((job) => {
-                const rank = aiRanks[job.id];
-                return (
-                  <article key={job.id} className="card p-5">
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-base font-semibold text-slate-900">{job.title}</h3>
-                          <span className="badge bg-slate-100 text-slate-700">{job.provider}</span>
-                          <span className="badge bg-indigo-50 text-indigo-700 uppercase">{job.tier_required}</span>
-                          {rank && (
-                            <span className="badge bg-emerald-100 text-emerald-800">
-                              AI Fit: {Math.round(rank.score)}%
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-1 text-sm text-slate-700">
-                          {job.company_name}
-                          {job.location ? ` · ${job.location}` : ''}
-                          {job.work_mode !== 'unknown' ? ` · ${job.work_mode}` : ''}
-                          {job.salary_text ? ` · ${job.salary_text}` : ''}
-                        </p>
-                        {job.raw_summary && (
-                          <p className="mt-2 text-xs leading-5 text-slate-600">{job.raw_summary}</p>
-                        )}
-                        {rank?.reason && (
-                          <p className="mt-1 text-xs font-medium text-emerald-700">{rank.reason}</p>
-                        )}
-                        {job.matchedKeywords.length > 0 && (
-                          <div className="mt-2 flex flex-wrap gap-1.5">
-                            {job.matchedKeywords.map((kw) => (
-                              <span key={kw} className="badge bg-emerald-50 text-emerald-700">
-                                Matches: {kw}
-                              </span>
-                            ))}
+              <div className="space-y-3">
+                {externalJobs.map((job) => {
+                  const rank = aiRanks[job.id];
+                  return (
+                    <article key={job.id} className="card-interactive flex flex-col gap-4 p-5">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex min-w-0 items-start gap-3.5">
+                          <div
+                            aria-hidden="true"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-outline-variant bg-surface-container-low font-display text-base font-bold text-secondary"
+                          >
+                            {job.company_name.slice(0, 1).toUpperCase()}
                           </div>
-                        )}
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="font-display text-base font-semibold text-on-surface">{job.title}</h3>
+                              <span className="badge bg-surface-container text-on-surface-variant">{job.provider}</span>
+                              <span className="badge bg-secondary-fixed text-on-secondary-fixed-variant uppercase">
+                                {job.tier_required}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-sm text-on-surface-variant">
+                              {job.company_name}
+                              {job.location ? ` · ${job.location}` : ''}
+                              {job.work_mode !== 'unknown' ? ` · ${job.work_mode}` : ''}
+                              {job.salary_text ? ` · ${job.salary_text}` : ''}
+                            </p>
+                          </div>
+                        </div>
+
+                        {rank && <MatchRing score={rank.score} />}
                       </div>
-                      <a
-                        href={job.source_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn-secondary shrink-0 text-xs"
-                      >
-                        View original posting ↗
-                      </a>
-                    </div>
-                  </article>
-                );
-              })}
-              {meta && <Pagination meta={meta} onPageChange={setPage} />}
-            </div>
+
+                      {job.raw_summary && (
+                        <p className="text-xs leading-5 text-on-surface-variant">{job.raw_summary}</p>
+                      )}
+                      {rank?.reason && (
+                        <p className="rounded-lg bg-tertiary-fixed/25 px-3 py-2 text-xs font-medium text-on-tertiary-fixed-variant">
+                          {rank.reason}
+                        </p>
+                      )}
+
+                      {job.matchedKeywords.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {job.matchedKeywords.map((kw) => (
+                            <span key={kw} className="badge bg-primary-fixed/60 text-on-primary-fixed-variant">
+                              Matches: {kw}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant/60 pt-3">
+                        <span className="text-xs text-on-surface-variant">
+                          Discovered {formatDate(job.fetched_at)}
+                        </span>
+                        <a
+                          href={job.source_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-primary transition-colors hover:text-on-primary-fixed-variant"
+                        >
+                          <span>View original posting</span>
+                          <Icon name="open_in_new" className="text-[16px]" />
+                        </a>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+              {meta && (
+                <div className="card overflow-hidden">
+                  <Pagination meta={meta} onPageChange={setPage} />
+                </div>
+              )}
+            </section>
           )}
         </div>
       ) : tab === 'trackers' ? (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <form onSubmit={addCompanyTracker} className="card h-fit p-5 lg:col-span-1">
-            <h2 className="text-base font-semibold text-slate-900">Follow a company careers board</h2>
-            <p className="mt-1 text-xs text-slate-600">
+        <div className="animate-fade-in grid gap-6 lg:grid-cols-3">
+          <form onSubmit={addCompanyTracker} className="card h-fit p-6 lg:col-span-1">
+            <h2 className="font-display text-base font-semibold text-on-surface">Follow a company careers board</h2>
+            <p className="mt-1 text-xs text-on-surface-variant">
               Free ATS detection supports Greenhouse, Ashby, SmartRecruiters, Lever, and Workable.
             </p>
 
-            <div className="mt-4 space-y-3">
+            <div className="mt-4 space-y-4">
               <div>
                 <label className="label" htmlFor="tr-company">Company name</label>
                 <input
@@ -617,44 +800,64 @@ export default function DiscoverJobs() {
           <div className="lg:col-span-2">
             {trackers.length === 0 ? (
               <EmptyState
+                icon="corporate_fare"
                 title="No company trackers yet"
                 description="Follow up to 10 companies free (unlimited on Pro & Premium) by pasting their Greenhouse, Ashby, Lever, SmartRecruiters, or Workable URL."
               />
             ) : (
-              <div className="card overflow-hidden">
-                <ul className="divide-y divide-slate-100">
-                  {trackers.map((tracker) => (
-                    <li key={tracker.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="grid gap-4 sm:grid-cols-2">
+                {trackers.map((tracker) => (
+                  <div key={tracker.id} className="card flex flex-col justify-between gap-3 p-5">
+                    <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="font-semibold text-slate-900">{tracker.company_name}</p>
-                          <span className="badge bg-slate-100 text-slate-700">{tracker.ats_provider}</span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="truncate font-display text-base font-semibold text-on-surface">
+                            {tracker.company_name}
+                          </h3>
+                          <span className="badge bg-surface-container text-on-surface-variant">
+                            {tracker.ats_provider}
+                          </span>
                         </div>
-                        <p className="truncate text-xs text-slate-600">{tracker.careers_url}</p>
-                        <p className="mt-0.5 text-xs text-slate-600">
-                          {tracker.last_synced_at ? `Last synced ${formatDate(tracker.last_synced_at)}` : 'Not synced yet'}
-                          {tracker.last_error ? ` · Error: ${tracker.last_error}` : ''}
-                        </p>
+                        <p className="mt-1 truncate text-xs text-on-surface-variant">{tracker.careers_url}</p>
                       </div>
+                      <span
+                        className={cx(
+                          'badge shrink-0',
+                          tracker.last_error
+                            ? 'bg-error-container text-on-error-container'
+                            : 'bg-tertiary-fixed/40 text-on-tertiary-fixed-variant',
+                        )}
+                      >
+                        {tracker.last_error ? 'Attention' : 'Active'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 border-t border-outline-variant/60 pt-3">
+                      <span className="truncate text-xs text-on-surface-variant">
+                        {tracker.last_synced_at ? `Synced ${formatDate(tracker.last_synced_at)}` : 'Not synced yet'}
+                      </span>
                       <button
                         type="button"
                         aria-label={`Unfollow ${tracker.company_name}`}
-                        className="btn-danger px-3 py-1.5 text-xs"
+                        className="btn-danger px-3 py-1 text-xs"
                         onClick={() => setConfirmTracker(tracker)}
                       >
                         Unfollow
                       </button>
-                    </li>
-                  ))}
-                </ul>
+                    </div>
+                    {tracker.last_error && (
+                      <p className="text-xs text-error">Error: {tracker.last_error}</p>
+                    )}
+                  </div>
+                ))}
               </div>
             )}
           </div>
         </div>
       ) : (
-        <form onSubmit={saveInterests} className="card max-w-3xl p-6">
-          <h2 className="text-lg font-semibold text-slate-900">Your AI job search interests</h2>
-          <p className="mt-1 text-sm text-slate-600">
+        <form onSubmit={saveInterests} className="card animate-fade-in max-w-3xl p-6">
+          <h2 className="font-display text-lg font-semibold text-on-surface">Job Preferences &amp; Interests</h2>
+          <p className="mt-1 text-sm text-on-surface-variant">
             Stored in your Active Jobs Zone account so daily refreshes and matches align with your goals.
           </p>
 
@@ -674,7 +877,7 @@ export default function DiscoverJobs() {
                     key={chip}
                     type="button"
                     onClick={() => setRolesText((prev) => addChip(prev, chip))}
-                    className="badge bg-slate-100 text-slate-700 hover:bg-brand-50 hover:text-brand-700"
+                    className="badge bg-surface-container-low text-on-surface-variant transition-colors hover:bg-primary-fixed hover:text-on-primary-fixed"
                   >
                     + {chip}
                   </button>
@@ -697,7 +900,7 @@ export default function DiscoverJobs() {
                     key={chip}
                     type="button"
                     onClick={() => setSkillsText((prev) => addChip(prev, chip))}
-                    className="badge bg-slate-100 text-slate-700 hover:bg-brand-50 hover:text-brand-700"
+                    className="badge bg-surface-container-low text-on-surface-variant transition-colors hover:bg-primary-fixed hover:text-on-primary-fixed"
                   >
                     + {chip}
                   </button>
@@ -720,7 +923,7 @@ export default function DiscoverJobs() {
                     key={chip}
                     type="button"
                     onClick={() => setLocationsText((prev) => addChip(prev, chip))}
-                    className="badge bg-slate-100 text-slate-700 hover:bg-brand-50 hover:text-brand-700"
+                    className="badge bg-surface-container-low text-on-surface-variant transition-colors hover:bg-primary-fixed hover:text-on-primary-fixed"
                   >
                     + {chip}
                   </button>
@@ -732,13 +935,22 @@ export default function DiscoverJobs() {
               <span className="label">Preferred work modes</span>
               <div className="flex flex-wrap gap-3">
                 {(['remote', 'hybrid', 'onsite'] as WorkMode[]).map((mode) => (
-                  <label key={mode} className="flex items-center gap-2 text-sm text-slate-700">
+                  <label
+                    key={mode}
+                    className={cx(
+                      'inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors',
+                      workModes.includes(mode)
+                        ? 'border-primary bg-primary-fixed/50 text-on-primary-fixed'
+                        : 'border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low',
+                    )}
+                  >
                     <input
                       type="checkbox"
+                      className="h-4 w-4 rounded border-outline-variant text-primary focus:ring-primary-container"
                       checked={workModes.includes(mode)}
                       onChange={() => toggleWorkMode(mode)}
                     />
-                    {mode === 'onsite' ? 'On site' : mode.charAt(0).toUpperCase() + mode.slice(1)}
+                    {WORK_MODE_LABELS[mode]}
                   </label>
                 ))}
               </div>
@@ -780,22 +992,21 @@ export default function DiscoverJobs() {
             </div>
           </div>
 
-          <div className="mt-6 flex items-center gap-3">
+          <div className="mt-6 flex flex-wrap items-center gap-3">
             <button type="submit" className="btn-primary" disabled={savingInterests}>
               {savingInterests ? 'Saving...' : 'Save preferences'}
             </button>
             {interests?.onboardingCompleted && (
-              <span className="text-xs font-medium text-emerald-700">Preferences active</span>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-tertiary">
+                <Icon name="check_circle" className="text-[16px]" filled />
+                Preferences active
+              </span>
             )}
           </div>
         </form>
       )}
 
-      {error && tab !== 'feed' && (
-        <div className="mt-4">
-          <ErrorState message={error} onRetry={() => void loadAll()} />
-        </div>
-      )}
+      {error && tab !== 'feed' && <ErrorState message={error} onRetry={() => void loadAll()} />}
 
       <ConfirmModal
         open={confirmTracker !== null}

@@ -1,6 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import Alert from '../../components/Alert';
+import Icon from '../../components/Icon';
 import { formatApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import type { Role } from '../../lib/types';
@@ -64,36 +65,39 @@ export default function Register() {
     }
   };
 
-  const roleCard = (value: Role, title: string, description: string) => (
+  const roleCard = (value: Role, title: string, description: string, icon: string) => (
     <button
       type="button"
       role="radio"
       aria-checked={role === value}
       onClick={() => setRole(value)}
       className={cx(
-        'flex-1 rounded-xl border px-4 py-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+        'flex-1 rounded-xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container',
         role === value
-          ? 'border-brand-500 bg-brand-50 ring-2 ring-brand-100'
-          : 'border-slate-200 bg-white hover:border-slate-300',
+          ? 'border-primary bg-primary-fixed/40 ring-2 ring-primary-fixed'
+          : 'border-outline-variant bg-surface-container-lowest hover:border-outline',
       )}
     >
-      <span className="block font-semibold text-slate-900">{title}</span>
-      <span className="mt-1 block text-xs text-slate-600">{description}</span>
+      <div className="flex items-center gap-2">
+        <Icon name={icon} className={cx('text-[20px]', role === value ? 'text-primary' : 'text-on-surface-variant')} />
+        <span className="font-display font-semibold text-on-surface">{title}</span>
+      </div>
+      <span className="mt-1.5 block text-xs text-on-surface-variant">{description}</span>
     </button>
   );
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col px-4 py-12">
-      <div className="card px-6 py-8">
-        <h1 className="text-2xl font-bold text-slate-900">Create your account</h1>
-        <p className="mt-1 text-sm text-slate-600">Tell us how you want to use Active Jobs Zone.</p>
+      <div className="card p-7">
+        <h1 className="font-display text-2xl font-bold text-on-surface">Create your account</h1>
+        <p className="mt-1 text-sm text-on-surface-variant">Tell us how you want to use Active Jobs Zone.</p>
 
         {error && <div className="mt-4"><Alert variant="error">{error}</Alert></div>}
 
         <form onSubmit={submit} className="mt-6 space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row" role="radiogroup" aria-label="Account role">
-            {roleCard('job_seeker', 'Job seeker', 'Build a profile, upload a CV, use AI job search and apply.')}
-            {roleCard('employer', 'Employer', 'Post jobs and manage your hiring pipeline.')}
+            {roleCard('job_seeker', 'Job seeker', 'Build a profile, upload a CV, use AI job search and apply.', 'person_search')}
+            {roleCard('employer', 'Employer', 'Post jobs and manage your hiring pipeline.', 'business_center')}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -170,7 +174,7 @@ export default function Register() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
               />
-              <p className="mt-1 text-xs text-slate-600">At least 8 characters.</p>
+              <p className="mt-1 text-xs text-on-surface-variant">At least 8 characters.</p>
             </div>
             <div>
               <label className="label" htmlFor="confirm">Confirm password</label>
@@ -192,9 +196,9 @@ export default function Register() {
           </button>
         </form>
 
-        <p className="mt-4 text-center text-sm text-slate-600">
+        <p className="mt-5 text-center text-sm text-on-surface-variant">
           Already have an account?{' '}
-          <Link to="/login" className="font-medium text-brand-600 hover:text-brand-700">
+          <Link to="/login" className="font-semibold text-primary hover:text-on-primary-fixed-variant">
             Log in
           </Link>
         </p>

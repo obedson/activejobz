@@ -43,15 +43,21 @@ export const STATUS_LABELS: Record<ApplicationStatus, string> = {
 };
 
 export const STATUS_STYLES: Record<ApplicationStatus, string> = {
-  submitted: 'bg-slate-100 text-slate-700',
+  submitted: 'bg-surface-container text-on-surface-variant',
   under_review: 'bg-amber-100 text-amber-800',
-  shortlisted: 'bg-blue-100 text-blue-800',
-  rejected: 'bg-rose-100 text-rose-700',
-  hired: 'bg-emerald-100 text-emerald-800',
+  shortlisted: 'bg-primary-fixed text-on-primary-fixed-variant',
+  rejected: 'bg-error-container text-on-error-container',
+  hired: 'bg-tertiary-fixed/50 text-on-tertiary-fixed-variant',
 };
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function getInitials(firstName?: string | null, lastName?: string | null): string {
+  const first = (firstName ?? '').trim().charAt(0).toUpperCase();
+  const last = (lastName ?? '').trim().charAt(0).toUpperCase();
+  return `${first}${last}` || 'AJ';
 }

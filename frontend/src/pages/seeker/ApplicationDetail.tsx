@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import Alert from '../../components/Alert';
 import ConfirmModal from '../../components/ConfirmModal';
 import ErrorState from '../../components/ErrorState';
+import Icon from '../../components/Icon';
+import MatchRing from '../../components/MatchRing';
 import Spinner from '../../components/Spinner';
 import StatusBadge from '../../components/StatusBadge';
 import { ApiError, api, formatApiError } from '../../lib/api';
@@ -91,55 +93,58 @@ export default function SeekerApplicationDetail() {
   const history = [...(application.history ?? [])].reverse();
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-      <Link to="/applications" className="text-sm font-medium text-brand-600 hover:text-brand-700">
+    <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      <Link to="/applications" className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-on-primary-fixed-variant">
+        <Icon name="arrow_back" className="text-[18px]" />
         Back to applications
       </Link>
 
-      <div className="card mt-4 px-6 py-6">
+      <div className="card p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">
+            <h1 className="font-display text-2xl font-bold text-on-surface">
               {application.jobTitle ?? application.job?.title ?? 'Application'}
             </h1>
             <Link
               to={application.companySlug ? `/companies/${application.companySlug}` : '/jobs'}
-              className="mt-1 block text-sm font-medium text-brand-600 hover:text-brand-700"
+              className="mt-1 inline-block text-sm font-semibold text-primary hover:text-on-primary-fixed-variant"
             >
               {application.companyName ?? application.job?.company?.name ?? 'Company'}
             </Link>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-on-surface-variant">
               Applied {formatDate(application.appliedAt)}
-              {application.matchScore != null && ` · Match ${Math.round(application.matchScore * 100)}%`}
             </p>
           </div>
-          <div className="flex flex-col items-start gap-3 sm:items-end">
-            <StatusBadge status={application.status} />
-            {application.status !== 'hired' && (
-              <button type="button" className="btn-danger" disabled={withdrawing} onClick={() => setConfirmOpen(true)}>
-                {withdrawing ? 'Withdrawing...' : 'Withdraw application'}
-              </button>
-            )}
+          <div className="flex items-center gap-4">
+            {application.matchScore != null && <MatchRing score={application.matchScore} />}
+            <div className="flex flex-col items-start gap-2.5 sm:items-end">
+              <StatusBadge status={application.status} />
+              {application.status !== 'hired' && (
+                <button type="button" className="btn-danger px-3.5 py-1.5 text-xs" disabled={withdrawing} onClick={() => setConfirmOpen(true)}>
+                  {withdrawing ? 'Withdrawing...' : 'Withdraw application'}
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
         {actionError && <div className="mt-4"><Alert variant="error">{actionError}</Alert></div>}
 
         {application.matchReasons && (
-          <div className="mt-6">
-            <h2 className="text-base font-semibold text-slate-900">Match analysis</h2>
+          <div className="mt-6 border-t border-outline-variant/60 pt-5">
+            <h2 className="font-display text-base font-semibold text-on-surface">Match analysis</h2>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg bg-slate-50 px-4 py-3 text-sm">
-                <p className="text-slate-600">Matching skills</p>
-                <p className="mt-1 font-medium text-slate-900">
+              <div className="rounded-xl bg-surface-container-low px-4 py-3 text-sm">
+                <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Matching skills</p>
+                <p className="mt-1 font-medium text-on-surface">
                   {application.matchReasons.skillMatches.length > 0
                     ? application.matchReasons.skillMatches.join(', ')
                     : 'None listed'}
                 </p>
               </div>
-              <div className="rounded-lg bg-slate-50 px-4 py-3 text-sm">
-                <p className="text-slate-600">Location</p>
-                <p className="mt-1 font-medium text-slate-900">
+              <div className="rounded-xl bg-surface-container-low px-4 py-3 text-sm">
+                <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Location</p>
+                <p className="mt-1 font-medium text-on-surface">
                   {application.matchReasons.locationMatch ? 'Matches the job location' : 'Different location'}
                 </p>
               </div>
@@ -148,31 +153,29 @@ export default function SeekerApplicationDetail() {
         )}
 
         {application.coverLetter && (
-          <div className="mt-6">
-            <h2 className="text-base font-semibold text-slate-900">Your cover letter</h2>
-            <p className="mt-2 whitespace-pre-line rounded-lg bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">
+          <div className="mt-6 border-t border-outline-variant/60 pt-5">
+            <h2 className="font-display text-base font-semibold text-on-surface">Your cover letter</h2>
+            <p className="mt-2 whitespace-pre-line rounded-xl bg-surface-container-low px-4 py-3 text-sm leading-6 text-on-surface">
               {application.coverLetter}
             </p>
           </div>
         )}
       </div>
 
-      <section className="card mt-6 px-6 py-6">
-        <h2 className="text-base font-semibold text-slate-900">Status history</h2>
+      <section className="card p-6">
+        <h2 className="font-display text-base font-semibold text-on-surface">Status history</h2>
         {history.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-600">No status updates yet.</p>
+          <p className="mt-3 text-sm text-on-surface-variant">No status updates yet.</p>
         ) : (
-          <ol className="mt-4 space-y-4">
+          <ol className="mt-4 space-y-4 border-l-2 border-primary-fixed pl-4">
             {history.map((entry) => (
-              <li key={entry.id} className="flex gap-3">
-                <span aria-hidden="true" className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-brand-600" />
-                <div>
-                  <p className="text-sm font-medium text-slate-900">
-                    <StatusBadge status={entry.status} />
-                    <span className="ml-2 text-xs font-normal text-slate-600">{formatDate(entry.created_at)}</span>
-                  </p>
-                  {entry.note && <p className="mt-1 text-sm text-slate-700">{entry.note}</p>}
+              <li key={entry.id} className="relative">
+                <span aria-hidden="true" className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-primary-container ring-4 ring-surface-container-lowest" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge status={entry.status} />
+                  <span className="text-xs text-on-surface-variant">{formatDate(entry.created_at)}</span>
                 </div>
+                {entry.note && <p className="mt-1.5 text-sm text-on-surface">{entry.note}</p>}
               </li>
             ))}
           </ol>
@@ -182,7 +185,7 @@ export default function SeekerApplicationDetail() {
       <ConfirmModal
         open={confirmOpen}
         title="Withdraw application"
-        message="Withdraw this application? This cannot be undone."
+        message="Withdraw this application? This action cannot be undone."
         confirmLabel="Withdraw"
         busy={withdrawing}
         onConfirm={() => void confirmWithdraw()}
