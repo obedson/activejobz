@@ -1,6 +1,6 @@
-# ActiveJobz — Job Recruitment & Application Platform
+# Active Jobz — Job Recruitment & Application Platform
 
-**ActiveJobz** is an AI-assisted full-stack recruitment and career discovery platform connecting employers with job seekers. Employers publish vacancies and manage their hiring pipeline; job seekers build structured CV profiles, upload supporting documents, search employer vacancies, track applications, use AI to tailor CVs and cover letters, and discover opportunities across tracked company ATS boards and market-wide job feeds.
+**Active Jobz** is an AI-assisted full-stack recruitment and career discovery platform connecting employers with job seekers. Employers publish vacancies and manage their hiring pipeline; job seekers build structured CV profiles, upload supporting documents, search employer vacancies, track applications, use AI to tailor CVs and cover letters, and discover opportunities across tracked company ATS boards and market-wide job feeds.
 
 This repository is the TECH4YOUTH Full-Stack Capstone implementation of **Project 4: Job Recruitment and Application Platform**, built on the prescribed React + React Router + Node.js/Express + MySQL stack.
 

@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 export function usePageTitle(title?: string): void {
   useEffect(() => {
     document.title = title
-      ? `${title} — ActiveJobz`
-      : 'ActiveJobz — Job Recruitment & Application Platform';
+      ? `${title} — Active Jobz`
+      : 'Active Jobz — Job Recruitment & Application Platform';
   }, [title]);
 }

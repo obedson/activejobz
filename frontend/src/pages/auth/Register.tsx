@@ -90,7 +90,7 @@ export default function Register() {
     <div className="mx-auto flex max-w-2xl flex-col px-4 py-12">
       <div className="card p-7">
         <h1 className="font-display text-2xl font-bold text-on-surface">Create your account</h1>
-        <p className="mt-1 text-sm text-on-surface-variant">Tell us how you want to use ActiveJobz.</p>
+        <p className="mt-1 text-sm text-on-surface-variant">Tell us how you want to use Active Jobz.</p>
 
         {error && <div className="mt-4"><Alert variant="error">{error}</Alert></div>}
 

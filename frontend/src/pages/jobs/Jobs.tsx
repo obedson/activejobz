@@ -141,7 +141,7 @@ export default function Jobs() {
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <PageHeader
         title="Jobs"
-        subtitle="Search open roles from verified ActiveJobz employers."
+        subtitle="Search open roles from verified Active Jobz employers."
         actions={
           user?.role === 'job_seeker' ? (
             <Link to="/discover" className="btn-secondary">
