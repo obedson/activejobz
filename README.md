@@ -1,6 +1,6 @@
-# Active Jobs Zone — Job Recruitment & Application Platform
+# ActiveJobz — Job Recruitment & Application Platform
 
-**Active Jobs Zone** is an AI-assisted full-stack recruitment and career discovery platform connecting employers with job seekers. Employers publish vacancies and manage their hiring pipeline; job seekers build structured CV profiles, upload supporting documents, search employer vacancies, track applications, use AI to tailor CVs and cover letters, and discover opportunities across tracked company ATS boards and market-wide job feeds.
+**ActiveJobz** is an AI-assisted full-stack recruitment and career discovery platform connecting employers with job seekers. Employers publish vacancies and manage their hiring pipeline; job seekers build structured CV profiles, upload supporting documents, search employer vacancies, track applications, use AI to tailor CVs and cover letters, and discover opportunities across tracked company ATS boards and market-wide job feeds.
 
 This repository is the TECH4YOUTH Full-Stack Capstone implementation of **Project 4: Job Recruitment and Application Platform**, built on the prescribed React + React Router + Node.js/Express + MySQL stack.
 

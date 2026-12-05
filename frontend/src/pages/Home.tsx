@@ -65,13 +65,13 @@ export default function Home() {
           <div className="max-w-3xl">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-fixed px-3 py-1 text-xs font-semibold text-on-primary-fixed">
               <Icon name="verified" className="text-[14px]" filled />
-              Active Jobs Zone
+              ActiveJobz
             </span>
             <h1 className="mt-4 font-display text-3xl font-bold tracking-tight text-on-surface sm:text-5xl sm:leading-[1.12]">
               Find work that fits your profile
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-7 text-on-surface-variant sm:text-lg">
-              Active Jobs Zone matches your skills and experience to verified employer vacancies, keeps your CV and
+              ActiveJobz matches your skills and experience to verified employer vacancies, keeps your CV and
               documents in one vault, and pairs direct applications with AI-assisted job discovery.
             </p>
 

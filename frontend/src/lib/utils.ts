@@ -50,6 +50,26 @@ export const STATUS_STYLES: Record<ApplicationStatus, string> = {
   hired: 'bg-tertiary-fixed/50 text-on-tertiary-fixed-variant',
 };
 
+const PROVIDER_LABELS: Record<string, string> = {
+  crawl4ai_remoteok: 'RemoteOK',
+  crawl4ai_indeed: 'Indeed',
+  crawl4ai_weworkremotely: 'We Work Remotely',
+  crawl4ai_hn: 'Hacker News',
+  anyapi_linkedin: 'LinkedIn',
+  treg_broad_search: 'Market Search',
+  greenhouse: 'Greenhouse',
+  ashby: 'Ashby',
+  smartrecruiters: 'SmartRecruiters',
+  lever: 'Lever',
+  lever_eu: 'Lever',
+  workable: 'Workable',
+};
+
+export function providerLabel(provider?: string | null): string {
+  if (!provider) return 'External';
+  return PROVIDER_LABELS[provider] ?? provider;
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;

@@ -39,7 +39,7 @@ export default function Login() {
     <div className="mx-auto flex max-w-md flex-col px-4 py-12">
       <div className="card p-7">
         <h1 className="font-display text-2xl font-bold text-on-surface">Welcome back</h1>
-        <p className="mt-1 text-sm text-on-surface-variant">Log in to continue to Active Jobs Zone.</p>
+        <p className="mt-1 text-sm text-on-surface-variant">Log in to continue to ActiveJobz.</p>
 
         {error && <div className="mt-4"><Alert variant="error">{error}</Alert></div>}
 
@@ -74,7 +74,7 @@ export default function Login() {
         </form>
 
         <p className="mt-5 text-center text-sm text-on-surface-variant">
-          New to Active Jobs Zone?{' '}
+          New to ActiveJobz?{' '}
           <Link to="/register" className="font-semibold text-primary hover:text-on-primary-fixed-variant">
             Create an account
           </Link>

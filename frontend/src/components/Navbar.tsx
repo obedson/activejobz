@@ -84,7 +84,7 @@ export default function Navbar() {
               AJZ
             </span>
             <span className="font-display text-base font-bold tracking-tight text-on-surface sm:text-lg">
-              Active Jobs Zone
+              ActiveJobz
             </span>
           </Link>
 
@@ -159,7 +159,7 @@ export default function Navbar() {
             >
               AJZ
             </span>
-            <span className="font-display text-base font-bold text-on-surface">Active Jobs Zone</span>
+            <span className="font-display text-base font-bold text-on-surface">ActiveJobz</span>
           </Link>
         </div>
         <div className="flex items-center gap-2">
@@ -204,7 +204,7 @@ export default function Navbar() {
               </span>
               <div className="min-w-0">
                 <span className="block truncate font-display text-sm font-bold text-on-surface">
-                  Active Jobs Zone
+                  ActiveJobz
                 </span>
                 <span className="block text-[11px] font-medium text-on-surface-variant">
                   {user.role === 'employer' ? 'Employer Portal' : 'Candidate Hub'}

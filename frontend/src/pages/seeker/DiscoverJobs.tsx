@@ -19,7 +19,7 @@ import type {
   WorkMode,
 } from '../../lib/types';
 import { usePageTitle } from '../../lib/useTitle';
-import { WORK_MODE_LABELS, cx, formatDate, formatMoney } from '../../lib/utils';
+import { WORK_MODE_LABELS, cx, formatDate, formatMoney, providerLabel } from '../../lib/utils';
 
 type Tab = 'feed' | 'trackers' | 'interests';
 
@@ -347,7 +347,7 @@ export default function DiscoverJobs() {
               )}
             </div>
             <p className="mt-1 text-sm text-on-surface-variant">
-              Verified Active Jobs Zone employer roles paired with tracked ATS boards and market discovery.
+              Verified ActiveJobz employer roles paired with tracked ATS boards and market discovery.
             </p>
           </div>
 
@@ -596,7 +596,7 @@ export default function DiscoverJobs() {
             </div>
             <p className="text-sm text-on-surface-variant tabular-nums">
               {meta?.total ?? externalJobs.length} external listing{(meta?.total ?? externalJobs.length) === 1 ? '' : 's'}
-              {internalJobs.length > 0 && ` · ${internalJobs.length} Active Jobs Zone role${internalJobs.length === 1 ? '' : 's'}`}
+              {internalJobs.length > 0 && ` · ${internalJobs.length} ActiveJobz role${internalJobs.length === 1 ? '' : 's'}`}
             </p>
           </div>
 
@@ -604,7 +604,7 @@ export default function DiscoverJobs() {
             <section className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
-                  Active Jobs Zone Employer Vacancies
+                  ActiveJobz Employer Vacancies
                 </h2>
                 <Link to="/jobs" className="text-xs font-semibold text-primary hover:text-on-primary-fixed-variant">
                   View all vacancies →
@@ -684,7 +684,7 @@ export default function DiscoverJobs() {
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <h3 className="font-display text-base font-semibold text-on-surface">{job.title}</h3>
-                              <span className="badge bg-surface-container text-on-surface-variant">{job.provider}</span>
+                              <span className="badge bg-surface-container text-on-surface-variant">{providerLabel(job.provider)}</span>
                               <span className="badge bg-secondary-fixed text-on-secondary-fixed-variant uppercase">
                                 {job.tier_required}
                               </span>
@@ -858,7 +858,7 @@ export default function DiscoverJobs() {
         <form onSubmit={saveInterests} className="card animate-fade-in max-w-3xl p-6">
           <h2 className="font-display text-lg font-semibold text-on-surface">Job Preferences &amp; Interests</h2>
           <p className="mt-1 text-sm text-on-surface-variant">
-            Stored in your Active Jobs Zone account so daily refreshes and matches align with your goals.
+            Stored in your ActiveJobz account so daily refreshes and matches align with your goals.
           </p>
 
           <div className="mt-5 space-y-5">
