@@ -1,7 +1,9 @@
 import { execute, query, transaction } from '../../config/db.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { buildPageMeta, parsePagination, type PageMeta } from '../../utils/pagination.js';
 import { computeMatch, type MatchProfile } from '../../utils/match.js';
+import { buildPageMeta, parsePagination, type PageMeta } from '../../utils/pagination.js';
+import { escapeLike } from '../../utils/sql.js';
+import { normaliseJob } from '../jobs/jobs.service.js';
 import type {
   ApplicationQuery,
   ApplyInput,
@@ -75,20 +77,14 @@ async function buildMatchProfile(userId: number): Promise<MatchProfile> {
   };
 }
 
-async function recordStatus(applicationId: number, status: string, note: string | null, changedBy: number): Promise<void> {
-  await execute('INSERT INTO application_status_history (application_id, status, note, changed_by) VALUES (?, ?, ?, ?)', [
-    applicationId,
-    status,
-    note,
-    changedBy,
-  ]);
-}
-
 export async function applyForJob(userId: number, jobId: number, input: ApplyInput): Promise<Row> {
   const jobRows = await query<Row>('SELECT * FROM job_listings WHERE id = ?', [jobId]);
   const job = jobRows[0];
   if (!job || job.status !== 'published') {
     throw ApiError.badRequest('This job is not open for applications');
+  }
+  if (job.expires_at && new Date(`${String(job.expires_at).replace(' ', 'T')}Z`).getTime() <= Date.now()) {
+    throw ApiError.badRequest('This job listing has expired');
   }
 
   const duplicate = await query<Row>('SELECT id FROM applications WHERE job_id = ? AND seeker_id = ?', [jobId, userId]);
@@ -113,18 +109,27 @@ export async function applyForJob(userId: number, jobId: number, input: ApplyInp
     location: (job.location as string | null) ?? null,
   });
 
-  const applicationId = await transaction(async (connection) => {
-    const [result] = await connection.execute(
-      'INSERT INTO applications (job_id, seeker_id, document_id, cover_letter, match_score, match_reasons) VALUES (?, ?, ?, ?, ?, ?)',
-      [jobId, userId, documentId, input.coverLetter ?? null, match.score, JSON.stringify(match.reasons)],
-    );
-    const insertedId = Number((result as { insertId: number }).insertId);
-    await connection.execute(
-      'INSERT INTO application_status_history (application_id, status, note, changed_by) VALUES (?, ?, ?, ?)',
-      [insertedId, 'submitted', 'Application received', userId],
-    );
-    return insertedId;
-  });
+  let applicationId: number;
+  try {
+    applicationId = await transaction(async (connection) => {
+      const [result] = await connection.execute(
+        'INSERT INTO applications (job_id, seeker_id, document_id, cover_letter, match_score, match_reasons) VALUES (?, ?, ?, ?, ?, ?)',
+        [jobId, userId, documentId, input.coverLetter ?? null, match.score, JSON.stringify(match.reasons)],
+      );
+      const insertedId = Number((result as { insertId: number }).insertId);
+      await connection.execute(
+        'INSERT INTO application_status_history (application_id, status, note, changed_by) VALUES (?, ?, ?, ?)',
+        [insertedId, 'submitted', 'Application received', userId],
+      );
+      return insertedId;
+    });
+  } catch (err) {
+    if (typeof err === 'object' && err !== null && (err as { code?: string }).code === 'ER_DUP_ENTRY') {
+      throw ApiError.conflict('You have already applied to this job');
+    }
+    throw err;
+  }
+
   return getSeekerApplication(userId, applicationId);
 }
 
@@ -141,10 +146,19 @@ export async function listSeekerApplications(userId: number, queryParams: Applic
     conditions.push('a.job_id = ?');
     params.push(queryParams.jobId);
   }
+  if (queryParams.search) {
+    conditions.push("(j.title LIKE ? ESCAPE '\\\\' OR e.company_name LIKE ? ESCAPE '\\\\')");
+    const like = `%${escapeLike(queryParams.search)}%`;
+    params.push(like, like);
+  }
 
   const where = `WHERE ${conditions.join(' AND ')}`;
   const countRows = await query<Row>(
-    `SELECT COUNT(*) AS total FROM applications a ${where}`,
+    `SELECT COUNT(*) AS total
+     FROM applications a
+     JOIN job_listings j ON j.id = a.job_id
+     JOIN employer_profiles e ON e.user_id = j.employer_id
+     ${where}`,
     params,
   );
   const total = Number(countRows[0]?.total ?? 0);
@@ -197,8 +211,8 @@ export async function listJobApplicants(
     params.push(queryParams.status);
   }
   if (queryParams.search) {
-    conditions.push('(u.first_name LIKE ? OR u.last_name LIKE ? OR u.email LIKE ?)');
-    const like = `%${queryParams.search}%`;
+    conditions.push("(u.first_name LIKE ? ESCAPE '\\\\' OR u.last_name LIKE ? ESCAPE '\\\\' OR u.email LIKE ? ESCAPE '\\\\')");
+    const like = `%${escapeLike(queryParams.search)}%`;
     params.push(like, like, like);
   }
 
@@ -230,13 +244,17 @@ export async function getApplicantDetail(employerId: number, applicationId: numb
   if (!rows[0]) throw ApiError.notFound('Application not found');
 
   const seekerId = Number(rows[0].seeker_id);
+  const attachedDocumentId = rows[0].document_id == null ? null : Number(rows[0].document_id);
+
   const [profileRows, education, experience, skills, certifications, documents, history] = await Promise.all([
     query<Row>('SELECT headline, summary, location, city, country, postal_code, linkedin_url, website_url, years_experience, current_title FROM job_seeker_profiles WHERE user_id = ?', [seekerId]),
     query<Row>('SELECT * FROM education WHERE user_id = ? ORDER BY sort_order, start_date DESC', [seekerId]),
     query<Row>('SELECT * FROM experience WHERE user_id = ? ORDER BY sort_order, start_date DESC', [seekerId]),
     query<Row>('SELECT * FROM skills WHERE user_id = ? ORDER BY name', [seekerId]),
     query<Row>('SELECT * FROM certifications WHERE user_id = ? ORDER BY issue_date DESC', [seekerId]),
-    query<Row>('SELECT id, kind, file_name, file_size, mime_type, is_primary_cv, created_at FROM documents WHERE user_id = ? ORDER BY is_primary_cv DESC, created_at DESC', [seekerId]),
+    attachedDocumentId
+      ? query<Row>('SELECT id, kind, file_name, file_size, mime_type, is_primary_cv, created_at FROM documents WHERE id = ? AND user_id = ?', [attachedDocumentId, seekerId])
+      : Promise.resolve([] as Row[]),
     query<Row>('SELECT id, status, note, created_at FROM application_status_history WHERE application_id = ? ORDER BY created_at DESC, id DESC', [applicationId]),
   ]);
 
@@ -306,10 +324,10 @@ export async function toggleSavedJob(userId: number, jobId: number): Promise<{ s
 }
 
 export async function listSavedJobs(userId: number): Promise<Row[]> {
-  return query<Row>(
-    `SELECT j.id, j.title, j.location, j.city, j.country, j.employment_type, j.work_mode,
+  const rows = await query<Row>(
+    `SELECT j.id, j.employer_id, j.title, j.location, j.city, j.country, j.employment_type, j.work_mode,
             j.salary_min, j.salary_max, j.salary_currency, j.published_at,
-            e.company_name, e.company_slug, e.logo_url, s.created_at AS saved_at
+            e.company_name, e.company_slug, e.logo_url, e.industry, e.company_size, s.created_at AS saved_at
      FROM saved_jobs s
      JOIN job_listings j ON j.id = s.job_id
      JOIN employer_profiles e ON e.user_id = j.employer_id
@@ -317,6 +335,7 @@ export async function listSavedJobs(userId: number): Promise<Row[]> {
      ORDER BY s.created_at DESC`,
     [userId],
   );
+  return rows.map(normaliseJob);
 }
 
 export async function getSavedJobIds(userId: number): Promise<number[]> {

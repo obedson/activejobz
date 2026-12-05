@@ -1,9 +1,9 @@
 {
-  "name": "activejobz-backend",
+  "name": "active-jobs-zone-backend",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "ActiveJobz recruitment platform API (Express + MySQL)",
+  "description": "Active Jobs Zone recruitment platform API (Express + MySQL)",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",

@@ -1,4 +1,6 @@
-import { execute, query } from '../../config/db.js';
+import type mysql from 'mysql2/promise';
+import { execute, query, transaction } from '../../config/db.js';
+import type { AuthUser } from '../../middleware/auth.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { deleteStoredFile } from '../../utils/storage.js';
 
@@ -27,6 +29,26 @@ export async function getDocument(userId: number, id: number): Promise<Row> {
   return rows[0];
 }
 
+export async function getDocumentForActor(actor: AuthUser, id: number): Promise<Row> {
+  if (actor.role === 'job_seeker') {
+    return getDocument(actor.id, id);
+  }
+
+  const rows = await query<Row>(
+    `SELECT d.id, d.user_id, d.kind, d.file_name, d.file_path, d.file_size, d.mime_type, d.is_primary_cv, d.created_at
+     FROM documents d
+     JOIN applications a ON a.document_id = d.id
+     JOIN job_listings j ON j.id = a.job_id
+     WHERE d.id = ? AND j.employer_id = ?
+     LIMIT 1`,
+    [id, actor.id],
+  );
+  if (!rows[0]) {
+    throw ApiError.notFound('Document not found');
+  }
+  return rows[0];
+}
+
 export async function createDocument(userId: number, file: UploadedFile, kind: string): Promise<Row> {
   const result = await execute(
     'INSERT INTO documents (user_id, kind, file_name, file_path, file_size, mime_type) VALUES (?, ?, ?, ?, ?, ?)',
@@ -40,19 +62,23 @@ export async function setPrimaryCv(userId: number, id: number): Promise<Row> {
   if (document.kind !== 'cv') {
     throw ApiError.badRequest('Only a CV document can be set as primary');
   }
-  await execute('UPDATE documents SET is_primary_cv = 0 WHERE user_id = ?', [userId]);
-  await execute('UPDATE documents SET is_primary_cv = 1 WHERE id = ?', [id]);
-  await execute('UPDATE job_seeker_profiles SET primary_document_id = ? WHERE user_id = ?', [id, userId]);
+  await transaction(async (conn: mysql.PoolConnection) => {
+    await conn.execute('UPDATE documents SET is_primary_cv = 0 WHERE user_id = ?', [userId]);
+    await conn.execute('UPDATE documents SET is_primary_cv = 1 WHERE id = ? AND user_id = ?', [id, userId]);
+    await conn.execute('UPDATE job_seeker_profiles SET primary_document_id = ? WHERE user_id = ?', [id, userId]);
+  });
   return getDocument(userId, id);
 }
 
 export async function deleteDocument(userId: number, id: number): Promise<void> {
   const document = await getDocument(userId, id);
-  await execute('DELETE FROM documents WHERE id = ?', [id]);
-  await execute(
-    'UPDATE job_seeker_profiles SET primary_document_id = NULL WHERE user_id = ? AND primary_document_id = ?',
-    [userId, id],
-  );
+  await transaction(async (conn: mysql.PoolConnection) => {
+    await conn.execute('DELETE FROM documents WHERE id = ? AND user_id = ?', [id, userId]);
+    await conn.execute(
+      'UPDATE job_seeker_profiles SET primary_document_id = NULL WHERE user_id = ? AND primary_document_id = ?',
+      [userId, id],
+    );
+  });
   if (typeof document.file_path === 'string') {
     deleteStoredFile(document.file_path);
   }

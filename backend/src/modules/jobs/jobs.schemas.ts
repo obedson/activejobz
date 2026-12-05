@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const nullableString = (max: number) => z.string().trim().max(max).nullable().optional();
 
-export const jobCreateSchema = z.object({
+const baseJobShape = {
   title: z.string().trim().min(3).max(255),
   description: z.string().min(10),
   requirements: z.string().max(10000).nullable().optional(),
@@ -14,12 +14,34 @@ export const jobCreateSchema = z.object({
   country: nullableString(100),
   salaryMin: z.number().int().min(0).nullable().optional(),
   salaryMax: z.number().int().min(0).nullable().optional(),
-  salaryCurrency: z.string().length(3).default('NGN'),
-  status: z.enum(['draft', 'published']).optional(),
   expiresAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/, 'Use ISO datetime').nullable().optional(),
-});
+};
 
-export const jobUpdateSchema = jobCreateSchema.partial();
+const salaryRangeRefine = (data: { salaryMin?: number | null; salaryMax?: number | null }) =>
+  data.salaryMin == null || data.salaryMax == null || data.salaryMax >= data.salaryMin;
+
+export const jobCreateSchema = z
+  .object({
+    ...baseJobShape,
+    salaryCurrency: z.string().trim().length(3).transform((v) => v.toUpperCase()).default('NGN'),
+    status: z.enum(['draft', 'published']).optional(),
+  })
+  .refine(salaryRangeRefine, {
+    message: 'Maximum salary must be greater than or equal to minimum salary',
+    path: ['salaryMax'],
+  });
+
+export const jobUpdateSchema = z
+  .object({
+    ...baseJobShape,
+    salaryCurrency: z.string().trim().length(3).transform((v) => v.toUpperCase()).optional(),
+    status: z.enum(['draft', 'published', 'closed', 'archived']).optional(),
+  })
+  .partial()
+  .refine(salaryRangeRefine, {
+    message: 'Maximum salary must be greater than or equal to minimum salary',
+    path: ['salaryMax'],
+  });
 
 export const jobQuerySchema = z.object({
   search: z.string().trim().max(200).optional(),

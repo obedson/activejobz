@@ -38,6 +38,18 @@ export function errorHandler(
       send(res, 413, { message: 'File exceeds the maximum allowed size' });
       return;
     }
+    if (code === 'LIMIT_UNEXPECTED_FILE' || code === 'LIMIT_FILE_COUNT') {
+      send(res, 400, { message: 'Unexpected or too many uploaded files' });
+      return;
+    }
+    if (code === 'ER_DUP_ENTRY') {
+      send(res, 409, { message: 'A record with this value already exists' });
+      return;
+    }
+    if (code === 'ER_TRUNCATED_WRONG_VALUE' || code === 'ER_WRONG_VALUE' || code === 'ER_BAD_NULL_ERROR') {
+      send(res, 400, { message: 'Invalid field format or value' });
+      return;
+    }
   }
 
   if (err instanceof SyntaxError && 'body' in err) {
@@ -45,7 +57,9 @@ export function errorHandler(
     return;
   }
 
-  if (!env.isProduction) {
+  if (env.isProduction) {
+    console.error('[error]', err instanceof Error ? err.message : 'Unknown error');
+  } else {
     console.error('[error]', err);
   }
 

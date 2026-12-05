@@ -4,8 +4,13 @@ import { uploadDir } from '../middleware/upload.js';
 import { ApiError } from './ApiError.js';
 
 export function resolveStoredFile(filePath: string): string {
-  const full = path.isAbsolute(filePath) ? filePath : path.join(uploadDir, path.basename(filePath));
-  if (!full.startsWith(uploadDir)) {
+  const baseName = path.basename(filePath);
+  if (!baseName || baseName === '.' || baseName === '..') {
+    throw ApiError.badRequest('Invalid file path');
+  }
+  const full = path.resolve(uploadDir, baseName);
+  const rootWithSep = uploadDir.endsWith(path.sep) ? uploadDir : `${uploadDir}${path.sep}`;
+  if (!full.startsWith(rootWithSep)) {
     throw ApiError.badRequest('Invalid file path');
   }
   return full;

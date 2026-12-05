@@ -2,16 +2,55 @@ import { z } from 'zod';
 import { execute } from '../../config/db.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { generateJson, generateText, isLlmConfigured } from '../../utils/llm.js';
-import { buildCoverLetterPdf, buildCvPdf, type CvDocumentData } from '../../utils/pdf.js';
-import { writeGeneratedFile } from '../../utils/storage.js';
 import { computeMatch, type MatchProfile } from '../../utils/match.js';
-import { getFullProfile, type SeekerProfile } from '../profile/profile.service.js';
+import { buildCoverLetterPdf, buildCvPdf, type CvDocumentData } from '../../utils/pdf.js';
+import { deleteStoredFile, writeGeneratedFile } from '../../utils/storage.js';
 import { getPublicJob } from '../jobs/jobs.service.js';
+import { getFullProfile, type SeekerProfile } from '../profile/profile.service.js';
 
 export const coverLetterSchema = z.object({
   notes: z.string().max(1000).optional(),
   companyName: z.string().max(200).optional(),
   role: z.string().max(200).optional(),
+});
+
+const tailoredCvSchema = z.object({
+  headline: z.string().optional().default(''),
+  summary: z.string().optional().default(''),
+  skills: z.array(z.string()).optional().default([]),
+  experience: z
+    .array(
+      z.object({
+        title: z.string().default('Role'),
+        company: z.string().optional(),
+        startDate: z.string().optional(),
+        endDate: z.string().optional(),
+        description: z.string().optional(),
+      }),
+    )
+    .optional()
+    .default([]),
+  education: z
+    .array(
+      z.object({
+        institution: z.string().default('Institution'),
+        degree: z.string().optional(),
+        fieldOfStudy: z.string().optional(),
+        startDate: z.string().optional(),
+        endDate: z.string().optional(),
+      }),
+    )
+    .optional()
+    .default([]),
+  certifications: z
+    .array(
+      z.object({
+        name: z.string().default('Certification'),
+        issuingOrganization: z.string().optional(),
+      }),
+    )
+    .optional()
+    .default([]),
 });
 
 type Row = Record<string, unknown>;
@@ -36,6 +75,10 @@ function assertConfigured(): void {
   }
 }
 
+function sanitizePdfTitle(raw: string): string {
+  return raw.replace(/[/\\:*?"<>|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Role';
+}
+
 async function recordGeneratedDocument(
   userId: number,
   kind: 'cv' | 'cover_letter',
@@ -43,20 +86,26 @@ async function recordGeneratedDocument(
   buffer: Buffer,
 ): Promise<Row> {
   const fileName = writeGeneratedFile(buffer, '.pdf');
-  const result = await execute(
-    'INSERT INTO documents (user_id, kind, file_name, file_path, file_size, mime_type) VALUES (?, ?, ?, ?, ?, ?)',
-    [userId, kind, originalName, fileName, buffer.length, 'application/pdf'],
-  );
-  return {
-    id: Number(result.insertId),
-    kind,
-    fileName: originalName,
-    fileSize: buffer.length,
-    mimeType: 'application/pdf',
-  };
+  try {
+    const result = await execute(
+      'INSERT INTO documents (user_id, kind, file_name, file_path, file_size, mime_type) VALUES (?, ?, ?, ?, ?, ?)',
+      [userId, kind, originalName, fileName, buffer.length, 'application/pdf'],
+    );
+    return {
+      id: Number(result.insertId),
+      kind,
+      fileName: originalName,
+      fileSize: buffer.length,
+      mimeType: 'application/pdf',
+    };
+  } catch (error) {
+    deleteStoredFile(fileName);
+    throw error;
+  }
 }
 
 export async function analyzeJob(userId: number, jobId: number): Promise<Row> {
+  assertConfigured();
   const job = await getPublicJob(jobId);
   const profile = await getFullProfile(userId);
   const match = computeMatch(toMatchProfile(profile), {
@@ -66,7 +115,6 @@ export async function analyzeJob(userId: number, jobId: number): Promise<Row> {
     location: (job.location as string | null) ?? null,
   });
 
-  assertConfigured();
   const prompt = [
     `Job title: ${job.title}`,
     `Company: ${String(job.companyName ?? '')}`,
@@ -88,15 +136,6 @@ export async function analyzeJob(userId: number, jobId: number): Promise<Row> {
   });
 
   return { jobId, match, analysis };
-}
-
-interface TailoredCvResponse {
-  headline: string;
-  summary: string;
-  skills: string[];
-  experience: Array<{ title: string; company?: string; startDate?: string; endDate?: string; description?: string }>;
-  education: Array<{ institution: string; degree?: string; fieldOfStudy?: string; startDate?: string; endDate?: string }>;
-  certifications: Array<{ name: string; issuingOrganization?: string }>;
 }
 
 export async function tailorCv(userId: number, jobId: number): Promise<Row> {
@@ -125,23 +164,30 @@ export async function tailorCv(userId: number, jobId: number): Promise<Row> {
     'Return JSON with exactly these keys: headline, summary, skills (array of strings), experience (array of {title, company, startDate, endDate, description}), education (array of {institution, degree, fieldOfStudy, startDate, endDate}), certifications (array of {name, issuingOrganization}).',
   ].join('\n');
 
-  const tailored = await generateJson<TailoredCvResponse>(prompt, {
+  const rawTailored = await generateJson<unknown>(prompt, {
     system: 'You are a professional CV writer. Output JSON only.',
     maxTokens: 2500,
   });
+
+  const parsed = tailoredCvSchema.safeParse(rawTailored);
+  if (!parsed.success) {
+    throw new ApiError(502, 'AI response did not match the expected CV structure');
+  }
+  const tailored = parsed.data;
 
   const cvData: CvDocumentData = {
     name: `${profile.personal.firstName} ${profile.personal.lastName}`.trim(),
     headline: tailored.headline || profile.profile?.headline || undefined,
     summary: tailored.summary,
-    experience: tailored.experience ?? [],
-    education: tailored.education ?? [],
-    skills: tailored.skills ?? [],
-    certifications: tailored.certifications ?? [],
+    experience: tailored.experience,
+    education: tailored.education,
+    skills: tailored.skills,
+    certifications: tailored.certifications,
   };
 
   const buffer = await buildCvPdf(cvData);
-  const document = await recordGeneratedDocument(userId, 'cv', `CV - ${String(job.title)}.pdf`, buffer);
+  const safeTitle = sanitizePdfTitle(String(job.title));
+  const document = await recordGeneratedDocument(userId, 'cv', `CV - ${safeTitle}.pdf`, buffer);
   return { document, content: tailored };
 }
 
@@ -185,6 +231,7 @@ export async function generateCoverLetter(
     body,
   });
 
-  const document = await recordGeneratedDocument(userId, 'cover_letter', `Cover letter - ${String(job.title)}.pdf`, buffer);
+  const safeTitle = sanitizePdfTitle(String(job.title));
+  const document = await recordGeneratedDocument(userId, 'cover_letter', `Cover letter - ${safeTitle}.pdf`, buffer);
   return { document, body };
 }

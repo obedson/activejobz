@@ -18,11 +18,32 @@ function readInt(key: string, fallback: number): number {
   return Number.isNaN(parsed) ? fallback : parsed;
 }
 
+function readBool(key: string, fallback: boolean): boolean {
+  const raw = process.env[key];
+  if (raw === undefined || raw === '') return fallback;
+  return raw.toLowerCase() === 'true' || raw === '1';
+}
+
+const nodeEnv = read('NODE_ENV', 'development');
+const isProduction = nodeEnv === 'production';
+
+const rawJwtSecret = process.env.JWT_SECRET ?? '';
+if (isProduction && (!rawJwtSecret || rawJwtSecret === 'dev-secret-change-me' || rawJwtSecret.length < 32)) {
+  throw new Error('JWT_SECRET must be set to a strong secret (>= 32 chars) in production.');
+}
+
+const clientUrlRaw = read('CLIENT_URL', 'http://localhost:5173');
+const clientOrigins = clientUrlRaw
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 export const env = {
   port: readInt('PORT', 5000),
-  nodeEnv: read('NODE_ENV', 'development'),
-  isProduction: read('NODE_ENV', 'development') === 'production',
-  clientUrl: read('CLIENT_URL', 'http://localhost:5173'),
+  nodeEnv,
+  isProduction,
+  clientUrl: clientOrigins[0] ?? 'http://localhost:5173',
+  clientOrigins,
 
   db: {
     host: read('DB_HOST', 'localhost'),
@@ -34,7 +55,7 @@ export const env = {
   },
 
   jwt: {
-    secret: read('JWT_SECRET', 'dev-secret-change-me'),
+    secret: rawJwtSecret || 'dev-secret-change-me',
     expiresIn: read('JWT_EXPIRES_IN', '7d'),
   },
 
@@ -61,6 +82,28 @@ export const env = {
     geminiApiKey: read('GEMINI_API_KEY', ''),
     openaiApiKey: read('OPENAI_API_KEY', ''),
   },
+
+  paystack: {
+    secretKey: read('PAYSTACK_SECRET_KEY', ''),
+    webhookSecret: read('PAYSTACK_WEBHOOK_SECRET', ''),
+    currency: read('PAYSTACK_CURRENCY', 'NGN'),
+    proAmountKobo: readInt('PAYSTACK_PRO_AMOUNT_KOBO', 500000),
+    premiumAmountKobo: readInt('PAYSTACK_PREMIUM_AMOUNT_KOBO', 1500000),
+    proPlanCode: read('PAYSTACK_PRO_PLAN_CODE', ''),
+    premiumPlanCode: read('PAYSTACK_PREMIUM_PLAN_CODE', ''),
+  },
+
+  treg: {
+    token: read('TREG_TOKEN', ''),
+    baseUrl: read('TREG_BASE_URL', 'https://treg.to').replace(/\/+$/, ''),
+    routeMaxCostUsd: read('TREG_ROUTE_MAX_COST_USD', '0.02'),
+    userDailyCapMicro: readInt('TREG_USER_DAILY_CAP_MICRO', 5000),
+    globalDailyCapMicro: readInt('TREG_GLOBAL_DAILY_CAP_MICRO', 100000),
+    cacheTtlHours: readInt('TREG_CACHE_TTL_HOURS', 12),
+    killSwitch: readBool('TREG_KILL_SWITCH', false),
+  },
+
+  cronSecret: read('CRON_SECRET', ''),
 };
 
 export type AppEnv = typeof env;

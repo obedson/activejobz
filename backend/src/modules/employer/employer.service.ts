@@ -1,5 +1,6 @@
 import { execute, query } from '../../config/db.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { slugify } from '../../utils/sql.js';
 import type { CompanyProfileInput } from './employer.schemas.js';
 import {
   createJob as createJobInService,
@@ -38,12 +39,19 @@ export async function getCompanyProfile(employerId: number): Promise<Row> {
   return { ...rows[0], openJobs: Number(counts[0]?.open_jobs ?? 0), totalJobs: Number(counts[0]?.total_jobs ?? 0) };
 }
 
-function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '')
-    .slice(0, 200);
+async function generateCompanySlug(companyName: string, employerId: number): Promise<string> {
+  const base = slugify(companyName) || `company-${employerId}`;
+  let candidate = base;
+  let suffix = 2;
+  for (;;) {
+    const existing = await query<Row>(
+      'SELECT user_id FROM employer_profiles WHERE company_slug = ? AND user_id <> ? LIMIT 1',
+      [candidate, employerId],
+    );
+    if (existing.length === 0) return candidate;
+    candidate = `${base}-${suffix}`;
+    suffix += 1;
+  }
 }
 
 export async function updateCompanyProfile(employerId: number, input: CompanyProfileInput): Promise<Row> {
@@ -52,9 +60,7 @@ export async function updateCompanyProfile(employerId: number, input: CompanyPro
 
   let slug = String(rows[0].company_slug ?? '');
   if (!slug) {
-    const base = slugify(input.companyName) || `company-${employerId}`;
-    const existing = await query<Row>('SELECT company_slug FROM employer_profiles WHERE company_slug LIKE ?', [`${base}%`]);
-    slug = existing.length > 0 ? `${base}-${existing.length + 1}` : base;
+    slug = await generateCompanySlug(input.companyName, employerId);
   }
 
   await execute(
@@ -66,7 +72,7 @@ export async function updateCompanyProfile(employerId: number, input: CompanyPro
       slug,
       input.industry ?? null,
       input.companySize ?? null,
-      input.website ?? null,
+      input.website || null,
       input.description ?? null,
       input.location ?? null,
       input.isPublished === false ? 0 : 1,

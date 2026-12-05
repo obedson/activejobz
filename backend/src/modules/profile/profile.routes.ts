@@ -1,14 +1,40 @@
 import { Router, type RequestHandler } from 'express';
 import { authenticate, requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
-import { idParamSchema, personalInfoSchema } from './profile.schemas.js';
 import {
-  patchEducation, patchExperience, patchCertification, patchReferee, patchSkill,
-  postEducation, postExperience, postCertification, postReferee, postSkill,
-  removeEducation, removeExperience, removeCertification, removeReferee, removeSkill,
-  getCompleteness, getProfile, savePersonalInfo,
+  certificationSchema,
+  certificationUpdateSchema,
+  educationSchema,
+  educationUpdateSchema,
+  experienceSchema,
+  experienceUpdateSchema,
+  idParamSchema,
+  personalInfoSchema,
+  refereeSchema,
+  refereeUpdateSchema,
+  skillSchema,
+  skillUpdateSchema,
+} from './profile.schemas.js';
+import {
+  getCompleteness,
+  getProfile,
+  patchCertification,
+  patchEducation,
+  patchExperience,
+  patchReferee,
+  patchSkill,
+  postCertification,
+  postEducation,
+  postExperience,
+  postReferee,
+  postSkill,
+  removeCertification,
+  removeEducation,
+  removeExperience,
+  removeReferee,
+  removeSkill,
+  savePersonalInfo,
 } from './profile.controller.js';
-import { educationSchema, experienceSchema, certificationSchema, refereeSchema, skillSchema } from './profile.schemas.js';
 
 const router = Router();
 router.use(authenticate, requireRole('job_seeker'));
@@ -23,16 +49,22 @@ interface SectionHandlers {
   remove: RequestHandler;
 }
 
-function mountSection(base: string, schema: Parameters<typeof validate>[0], handlers: SectionHandlers): void {
-  router.post(base, validate(schema), handlers.add);
-  router.patch(`${base}/:id`, validate(idParamSchema, 'params'), handlers.update);
+type SchemaArg = Parameters<typeof validate>[0];
+
+function mountSection(
+  base: string,
+  schemas: { create: SchemaArg; update: SchemaArg },
+  handlers: SectionHandlers,
+): void {
+  router.post(base, validate(schemas.create), handlers.add);
+  router.patch(`${base}/:id`, validate(idParamSchema, 'params'), validate(schemas.update), handlers.update);
   router.delete(`${base}/:id`, validate(idParamSchema, 'params'), handlers.remove);
 }
 
-mountSection('/education', educationSchema, { add: postEducation, update: patchEducation, remove: removeEducation });
-mountSection('/experience', experienceSchema, { add: postExperience, update: patchExperience, remove: removeExperience });
-mountSection('/skills', skillSchema, { add: postSkill, update: patchSkill, remove: removeSkill });
-mountSection('/certifications', certificationSchema, { add: postCertification, update: patchCertification, remove: removeCertification });
-mountSection('/referees', refereeSchema, { add: postReferee, update: patchReferee, remove: removeReferee });
+mountSection('/education', { create: educationSchema, update: educationUpdateSchema }, { add: postEducation, update: patchEducation, remove: removeEducation });
+mountSection('/experience', { create: experienceSchema, update: experienceUpdateSchema }, { add: postExperience, update: patchExperience, remove: removeExperience });
+mountSection('/skills', { create: skillSchema, update: skillUpdateSchema }, { add: postSkill, update: patchSkill, remove: removeSkill });
+mountSection('/certifications', { create: certificationSchema, update: certificationUpdateSchema }, { add: postCertification, update: patchCertification, remove: removeCertification });
+mountSection('/referees', { create: refereeSchema, update: refereeUpdateSchema }, { add: postReferee, update: patchReferee, remove: removeReferee });
 
 export default router;

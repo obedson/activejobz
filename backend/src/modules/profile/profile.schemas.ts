@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { optionalSafeUrl } from '../../utils/sql.js';
 
 const nullableString = (max: number) => z.string().trim().max(max).nullable().optional();
 const dateField = z
@@ -17,8 +18,8 @@ export const personalInfoSchema = z.object({
   city: nullableString(100),
   country: nullableString(100),
   postalCode: nullableString(20),
-  linkedinUrl: nullableString(500),
-  websiteUrl: nullableString(500),
+  linkedinUrl: optionalSafeUrl,
+  websiteUrl: optionalSafeUrl,
   yearsExperience: z.number().int().min(0).max(60).nullable().optional(),
   currentTitle: nullableString(200),
 });
@@ -61,7 +62,7 @@ export const certificationSchema = z.object({
   issueDate: dateField,
   expirationDate: dateField,
   credentialId: nullableString(100),
-  credentialUrl: nullableString(500),
+  credentialUrl: optionalSafeUrl,
 });
 
 export const refereeSchema = z.object({
@@ -73,6 +74,17 @@ export const refereeSchema = z.object({
   relationship: nullableString(200),
 });
 
+const atLeastOneField = <T extends z.ZodRawShape>(schema: z.ZodObject<T>) =>
+  schema.partial().refine((data) => Object.keys(data).length > 0, {
+    message: 'At least one field must be provided',
+  });
+
+export const educationUpdateSchema = atLeastOneField(educationSchema);
+export const experienceUpdateSchema = atLeastOneField(experienceSchema);
+export const skillUpdateSchema = atLeastOneField(skillSchema);
+export const certificationUpdateSchema = atLeastOneField(certificationSchema);
+export const refereeUpdateSchema = atLeastOneField(refereeSchema);
+
 export const idParamSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
@@ -83,3 +95,8 @@ export type ExperienceInput = z.infer<typeof experienceSchema>;
 export type SkillInput = z.infer<typeof skillSchema>;
 export type CertificationInput = z.infer<typeof certificationSchema>;
 export type RefereeInput = z.infer<typeof refereeSchema>;
+export type EducationUpdateInput = z.infer<typeof educationUpdateSchema>;
+export type ExperienceUpdateInput = z.infer<typeof experienceUpdateSchema>;
+export type SkillUpdateInput = z.infer<typeof skillUpdateSchema>;
+export type CertificationUpdateInput = z.infer<typeof certificationUpdateSchema>;
+export type RefereeUpdateInput = z.infer<typeof refereeUpdateSchema>;
