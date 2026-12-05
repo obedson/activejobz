@@ -51,6 +51,49 @@ describe('llm utils', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('retries and succeeds when the first response is empty', async () => {
+    vi.resetModules();
+    vi.stubEnv('LLM_PROVIDER', 'longcat');
+    vi.stubEnv('LLM_API_KEY', 'test-key');
+    vi.stubEnv('LLM_BASE_URL', 'https://example.test/v1');
+    vi.stubEnv('LLM_MODEL', 'test-model');
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ choices: [{ message: { content: '   ' } }] }), text: async () => '' })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ choices: [{ message: { content: 'Hello there' }, finish_reason: 'stop' }] }), text: async () => '' });
+    vi.stubGlobal('fetch', fetchMock);
+    const { generateTextWithRetry } = await import('../src/utils/llm.js');
+    await expect(generateTextWithRetry('hello')).resolves.toBe('Hello there');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries when the response is truncated at the token limit', async () => {
+    vi.resetModules();
+    vi.stubEnv('LLM_PROVIDER', 'longcat');
+    vi.stubEnv('LLM_API_KEY', 'test-key');
+    vi.stubEnv('LLM_BASE_URL', 'https://example.test/v1');
+    vi.stubEnv('LLM_MODEL', 'test-model');
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ choices: [{ message: { content: 'partial' }, finish_reason: 'length' }] }), text: async () => '' })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ choices: [{ message: { content: 'complete' }, finish_reason: 'stop' }] }), text: async () => '' });
+    vi.stubGlobal('fetch', fetchMock);
+    const { generateTextWithRetry } = await import('../src/utils/llm.js');
+    await expect(generateTextWithRetry('hello')).resolves.toBe('complete');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('throws after exhausting retries on repeated empty responses', async () => {
+    vi.resetModules();
+    vi.stubEnv('LLM_PROVIDER', 'longcat');
+    vi.stubEnv('LLM_API_KEY', 'test-key');
+    vi.stubEnv('LLM_BASE_URL', 'https://example.test/v1');
+    vi.stubEnv('LLM_MODEL', 'test-model');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ choices: [{ message: { content: '' } }] }), text: async () => '' }));
+    const { generateTextWithRetry } = await import('../src/utils/llm.js');
+    await expect(generateTextWithRetry('hello', {}, 2)).rejects.toThrow(/empty response/);
+  });
+
   it('surfaces a non-OK provider response', async () => {
     vi.resetModules();
     vi.stubEnv('LLM_PROVIDER', 'longcat');

@@ -9,7 +9,7 @@ export interface LlmOptions {
 }
 
 interface ChatCompletionResponse {
-  choices?: Array<{ message?: { content?: string } }>;
+  choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
 }
 
 interface ProviderConfig {
@@ -50,6 +50,23 @@ export function isLlmConfigured(): boolean {
 }
 
 export async function generateText(prompt: string, options: LlmOptions = {}): Promise<string> {
+  const result = await requestCompletion(prompt, options);
+  return result.content;
+}
+
+export async function generateTextWithRetry(
+  prompt: string,
+  options: LlmOptions = {},
+  attempts = 3,
+): Promise<string> {
+  const result = await requestCompletionWithRetry(prompt, options, attempts);
+  return result.content;
+}
+
+async function requestCompletion(
+  prompt: string,
+  options: LlmOptions,
+): Promise<{ content: string; finishReason?: string }> {
   const config = resolveProvider();
   if (!config.apiKey) {
     throw new Error(`No API key configured for LLM provider "${env.llm.provider}"`);
@@ -96,7 +113,43 @@ export async function generateText(prompt: string, options: LlmOptions = {}): Pr
   }
 
   const data = (await response.json()) as ChatCompletionResponse;
-  return data.choices?.[0]?.message?.content ?? '';
+  const choice = data.choices?.[0];
+  return {
+    content: choice?.message?.content ?? '',
+    finishReason: choice?.finish_reason ?? undefined,
+  };
+}
+
+async function requestCompletionWithRetry(
+  prompt: string,
+  options: LlmOptions,
+  attempts: number,
+): Promise<{ content: string; finishReason?: string }> {
+  let lastError: unknown = null;
+
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const result = await requestCompletion(prompt, options);
+      const trimmed = result.content.trim();
+      const truncated = result.finishReason === 'length';
+      if (trimmed.length > 0 && !truncated) {
+        return result;
+      }
+      lastError = new ApiError(
+        502,
+        truncated
+          ? 'LLM response was truncated before completion'
+          : 'LLM returned an empty response',
+      );
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  if (lastError instanceof ApiError) {
+    throw lastError;
+  }
+  throw new ApiError(502, 'LLM request failed after retries');
 }
 
 export async function generateJson<T>(prompt: string, options: LlmOptions = {}): Promise<T> {

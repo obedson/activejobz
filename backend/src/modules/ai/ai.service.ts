@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { execute } from '../../config/db.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { generateJson, generateText, isLlmConfigured } from '../../utils/llm.js';
+import { generateJson, generateTextWithRetry, isLlmConfigured } from '../../utils/llm.js';
 import { computeMatch, type MatchProfile } from '../../utils/match.js';
 import { buildCoverLetterPdf, buildCvPdf, type CvDocumentData } from '../../utils/pdf.js';
 import { deleteStoredFile, writeGeneratedFile } from '../../utils/storage.js';
@@ -130,7 +130,7 @@ export async function analyzeJob(userId: number, jobId: number): Promise<Row> {
     'Give a short, honest assessment of fit: strengths, gaps, and one concrete suggestion. Respond as plain text.',
   ].join('\n');
 
-  const analysis = await generateText(prompt, {
+  const analysis = await generateTextWithRetry(prompt, {
     system: 'You are a pragmatic technical recruiter. Be specific and concise. Do not invent facts about the candidate.',
     maxTokens: 500,
   });
@@ -219,16 +219,21 @@ export async function generateCoverLetter(
     .filter(Boolean)
     .join('\n');
 
-  const body = await generateText(prompt, {
+  const body = await generateTextWithRetry(prompt, {
     system: 'You are a professional cover letter writer. Plain text only, no subject line, no salutation placeholder.',
     maxTokens: 900,
   });
+
+  const trimmedBody = body.trim();
+  if (!trimmedBody) {
+    throw new ApiError(502, 'AI returned an empty cover letter. Please try again.');
+  }
 
   const buffer = await buildCoverLetterPdf({
     applicantName: `${profile.personal.firstName} ${profile.personal.lastName}`.trim(),
     role: String(job.title),
     company: String(job.companyName ?? '') || undefined,
-    body,
+    body: trimmedBody,
   });
 
   const safeTitle = sanitizePdfTitle(String(job.title));
