@@ -1,13 +1,13 @@
-# ActiveJobz - Project Proposal
+# Active Jobs Zone — Project Proposal
 
 **Project**: TECH4YOUTH Full-Stack Capstone - Project 4: Job Recruitment and Application Platform
-**Product name**: ActiveJobz
-**Version**: 1.0 (capstone refactor)
-**Date**: 2026-12-04
+**Product name**: Active Jobs Zone
+**Version**: 2.0 (capstone alignment + AI discovery)
+**Date**: 2026-12-05
 
 ## 1. Purpose
 
-ActiveJobz is a recruitment platform that connects employers with job seekers. Employers publish
+Active Jobs Zone is a recruitment platform that connects employers with job seekers. Employers publish
 vacancies and manage the hiring pipeline; job seekers build structured CV profiles, upload
 supporting documents, search and filter vacancies, and track the status of every application.
 
@@ -60,13 +60,14 @@ Guests can browse published jobs and company profiles but cannot apply.
 - Responsive UI, loading/empty/error states, protected routes
 - MySQL schema, seed data, tests, deployment, documentation
 
+### Included extensions
+- Tiered AI job discovery across ATS company boards (`treg` catalog) and market boards
+- Subscription tiers & checkout via Paystack (`Free`, `Pro`, `Premium`)
+
 ### Out of scope (this phase)
-- Job board crawling / scraping from third-party sites
-- Payments, subscriptions or billing
 - Real-time chat between employer and candidate
-- Email/SMS notifications (can be added later; status history covers audit)
+- Email/SMS notifications (status history covers audit)
 - Multi-tenant organisation management beyond a single employer profile per account
-- Admin moderation console (a seeded super-admin is enough for the capstone)
 
 ## 6. Feature list
 

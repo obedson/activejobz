@@ -1,4 +1,4 @@
-# ActiveJobz - Wireframes and User Journeys
+# Active Jobs Zone — Wireframes and User Journeys
 
 Low-fidelity layouts for the capstone. Not pixel designs: they fix the information hierarchy,
 the navigation model and the states each screen must handle.
@@ -16,7 +16,9 @@ Public (no session)
 
 Job seeker (role guard)
   Dashboard /dashboard        - profile completeness, active applications, saved jobs
-  Profile /profile            - personal info + CV sections
+  AI Job Search /discover     - external jobs feed, company ATS trackers, seeker interests
+  Plans & Billing /billing    - Free / Pro / Premium tiers with Paystack checkout
+  Profile /profile            - personal info + CV sections + password security
   Documents /documents        - vault
   Applications /applications  - status tracking
   Saved jobs /saved-jobs
@@ -62,7 +64,7 @@ Every data screen handles: loading, empty, error and success-feedback states.
 ### Home (public)
 ```
 +---------------------------------------------------------------+
-| ActiveJobz                                        Login  Register|
+| Active Jobs Zone                              Login  Register|
 +---------------------------------------------------------------+
 |  Find work that fits your profile                             |
 |  [ Search jobs ]  [ Browse as job seeker ] [ Post a job ]     |

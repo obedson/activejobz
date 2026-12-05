@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "ActiveJobz API",
-    "description": "ActiveJobz - Job Recruitment & Application Platform (TECH4YOUTH Project 4). Set baseUrl, then log in as seeker and employer to populate the token variables.",
+    "name": "Active Jobs Zone API",
+    "description": "Active Jobs Zone - Job Recruitment & Application Platform (TECH4YOUTH Project 4). Set baseUrl, then log in as seeker and employer to populate token variables.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -27,6 +27,10 @@
     },
     {
       "key": "documentId",
+      "value": ""
+    },
+    {
+      "key": "cronSecret",
       "value": ""
     }
   ],
@@ -184,6 +188,24 @@
                 }
               }
             },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seekerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/auth/logout",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -778,7 +800,19 @@
                 }
               ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "if (d.document && d.document.id) pm.collectionVariables.set(\"documentId\", String(d.document.id));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Download document",
@@ -869,7 +903,19 @@
                 }
               ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "if (d.application && d.application.id) pm.collectionVariables.set(\"applicationId\", String(d.application.id));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "List my applications",
@@ -1082,7 +1128,19 @@
                 }
               ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "if (d.job && d.job.id) pm.collectionVariables.set(\"jobId\", String(d.job.id));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Job detail",
@@ -1291,6 +1349,303 @@
                 }
               ]
             }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Interests & Discovery",
+      "item": [
+        {
+          "name": "Get interests",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/interests",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seekerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Save interests",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/interests",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetRoles\": [\n    \"Backend Engineer\"\n  ],\n  \"skills\": [\n    \"Node.js\",\n    \"TypeScript\"\n  ],\n  \"preferredLocations\": [\n    \"Remote\"\n  ],\n  \"workModes\": [\n    \"remote\"\n  ],\n  \"salaryCurrency\": \"NGN\",\n  \"onboardingCompleted\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seekerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Resolve ATS URL",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/trackers/resolve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"careersUrl\": \"https://job-boards.greenhouse.io/discord\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seekerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Add company tracker",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/trackers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"companyName\": \"Discord\",\n  \"careersUrl\": \"https://job-boards.greenhouse.io/discord\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seekerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List trackers",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/trackers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seekerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Refresh boards",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/external-jobs/refresh",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seekerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Market search",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/external-jobs/search",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"keyword\": \"engineer\",\n  \"remoteOnly\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seekerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List external jobs",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/external-jobs?page=1&limit=10",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seekerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Billing (Paystack)",
+      "item": [
+        {
+          "name": "List plans",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/billing/plans"
+          }
+        },
+        {
+          "name": "Get subscription",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/billing/subscription",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seekerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Initialize Paystack checkout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/billing/checkout",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planSlug\": \"pro\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seekerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Downgrade to Free",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/billing/cancel",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seekerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Scheduled Sync",
+      "item": [
+        {
+          "name": "Trigger cron sync",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cron-Secret",
+                "value": "{{cronSecret}}"
+              }
+            ],
+            "url": "{{baseUrl}}/sync/run"
           }
         }
       ]

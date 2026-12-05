@@ -1,3 +1,4 @@
+import jwt from 'jsonwebtoken';
 import { describe, expect, it } from 'vitest';
 import { changePasswordSchema, loginSchema, registerSchema } from '../src/modules/auth/auth.schemas.js';
 import { signToken, verifyToken } from '../src/middleware/auth.js';
@@ -59,7 +60,12 @@ describe('jwt', () => {
   });
 
   it('rejects a token signed with a different secret', () => {
-    const token = signToken({ id: 7, email: 'ada@example.com', role: 'employer' });
-    expect(() => verifyToken(token)).not.toThrow();
+    const foreignToken = jwt.sign({ id: 7, email: 'ada@example.com', role: 'employer' }, 'other-secret');
+    expect(() => verifyToken(foreignToken)).toThrow();
+  });
+
+  it('rejects a token with an invalid role', () => {
+    const badRoleToken = jwt.sign({ id: 7, email: 'ada@example.com', role: 'admin' }, 'dev-secret-change-me');
+    expect(() => verifyToken(badRoleToken)).toThrow();
   });
 });
