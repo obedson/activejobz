@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveAtsFromUrl } from '../src/modules/external-jobs/ats-resolver.js';
-import { buildSearchCacheKey } from '../src/modules/external-jobs/external-jobs.service.js';
+import { buildSearchCacheKey, filterMarketMatches } from '../src/modules/external-jobs/external-jobs.service.js';
 import { normalizeTregJobs } from '../src/modules/external-jobs/treg.client.js';
 
 describe('ATS resolver', () => {
@@ -101,6 +101,35 @@ describe('treg job normalizer', () => {
     expect(jobs[0].workMode).toBe('remote');
     expect(jobs[0].rawSummary?.length).toBeLessThanOrEqual(240);
     expect(jobs[0].tags).toEqual(['programming', 'typescript']);
+  });
+
+  it('normalizes WeWorkRemotely region/published/category fields and matches multi-word queries', () => {
+    const jobs = normalizeTregJobs('crawl4ai_weworkremotely', 'pro', {
+      rows: [
+        {
+          title: 'Senior Magento Developer',
+          company: 'Lemon.io',
+          region: 'Anywhere in the World',
+          category: 'Back-End Programming',
+          published: 'Wed, 11 Nov 2026 16:41:48 +0000',
+          url: 'https://weworkremotely.com/remote-jobs/lemon-io-senior-magento-developer',
+        },
+        {
+          title: 'Account Executive',
+          company: 'SalesCo',
+          region: 'US Only',
+          category: 'Sales',
+          url: 'https://weworkremotely.com/remote-jobs/salesco-ae',
+        },
+      ],
+    });
+    expect(jobs[0].location).toBe('Anywhere in the World');
+    expect(jobs[0].postedAt).toBe('2026-11-11 16:41:48');
+    expect(jobs[0].tags).toContain('Back-End Programming');
+
+    const matched = filterMarketMatches(jobs, { keyword: 'Software developer', remoteOnly: true });
+    expect(matched).toHaveLength(1);
+    expect(matched[0].title).toBe('Senior Magento Developer');
   });
 });
 

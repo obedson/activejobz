@@ -165,7 +165,7 @@ export function normalizeTregJobs(
     const compObj = item.company && typeof item.company === 'object' ? (item.company as Record<string, unknown>) : null;
 
     const location =
-      (locObj ? String(locObj.name ?? locObj.city ?? '') : String(item.location ?? cats?.location ?? '')).trim() || null;
+      (locObj ? String(locObj.name ?? locObj.city ?? '') : String(item.location ?? item.region ?? cats?.location ?? '')).trim() || null;
 
     let companyCandidate = item.company_name;
     if (companyCandidate == null || companyCandidate === '') {
@@ -198,6 +198,9 @@ export function normalizeTregJobs(
     if (typeof item.department === 'string' && item.department && !tagsRaw.includes(item.department)) {
       tagsRaw.push(item.department);
     }
+    if (typeof item.category === 'string' && item.category && !tagsRaw.includes(item.category)) {
+      tagsRaw.push(item.category);
+    }
 
     jobs.push({
       provider,
@@ -207,13 +210,13 @@ export function normalizeTregJobs(
       title: title.slice(0, 255),
       location: location ? location.slice(0, 200) : null,
       workMode,
-      employmentType: String(item.employmentType ?? cats?.commitment ?? item.jobType ?? '').trim().slice(0, 50) || null,
+      employmentType: String(item.employmentType ?? cats?.commitment ?? item.jobType ?? item.type ?? '').trim().slice(0, 50) || null,
       salaryText,
       sourceUrl: sourceUrl.slice(0, 1000),
       tierRequired,
       tags: tagsRaw,
       rawSummary: summarize(item.descriptionPlain ?? item.summary ?? item.description),
-      postedAt: safeDate(item.first_published ?? item.publishedAt ?? item.createdAt ?? item.date ?? item.releasedDate ?? item.createdUtc ?? item.updated_at),
+      postedAt: safeDate(item.first_published ?? item.publishedAt ?? item.published ?? item.createdAt ?? item.date ?? item.releasedDate ?? item.createdUtc ?? item.updated_at),
     });
   }
 

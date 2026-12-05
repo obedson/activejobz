@@ -28,15 +28,63 @@ export interface MarketSourceSpec {
   };
 }
 
+function inferWwrCategory(keyword: string): string {
+  const k = keyword.toLowerCase();
+  if (k.includes('design') || k.includes('ui') || k.includes('ux')) return 'design';
+  if (k.includes('devops') || k.includes('sre') || k.includes('infra') || k.includes('cloud')) return 'devops';
+  if (k.includes('support') || k.includes('customer')) return 'support';
+  if (k.includes('sales') || k.includes('account executive') || k.includes('marketing')) return 'sales';
+  if (k.includes('product')) return 'product';
+  if (k.includes('manager') || k.includes('management') || k.includes('lead')) return 'management';
+  return 'programming';
+}
+
+export function filterMarketMatches(
+  jobs: NormalizedExternalJob[],
+  input: MarketSearchInput,
+): NormalizedExternalJob[] {
+  const tokens = input.keyword
+    .toLowerCase()
+    .split(/[^a-z0-9+#.]+/)
+    .filter((t) => t.length >= 2);
+  const locLower = input.location?.trim().toLowerCase() || '';
+
+  const scored: Array<{ job: NormalizedExternalJob; hits: number }> = [];
+  for (const job of jobs) {
+    if (input.remoteOnly && job.workMode !== 'remote' && !String(job.location ?? '').toLowerCase().includes('remote') && !String(job.location ?? '').toLowerCase().includes('worldwide') && !String(job.location ?? '').toLowerCase().includes('anywhere')) {
+      continue;
+    }
+    if (locLower) {
+      const jobLoc = `${job.location ?? ''} ${job.workMode}`.toLowerCase();
+      if (!jobLoc.includes(locLower) && !jobLoc.includes('worldwide') && !jobLoc.includes('anywhere')) {
+        continue;
+      }
+    }
+    if (tokens.length === 0) {
+      scored.push({ job, hits: 1 });
+      continue;
+    }
+    const haystack = `${job.title} ${job.companyName} ${job.tags.join(' ')} ${job.rawSummary ?? ''}`.toLowerCase();
+    const hits = tokens.filter((t) => haystack.includes(t)).length;
+    if (hits > 0) {
+      scored.push({ job, hits });
+    }
+  }
+
+  scored.sort((a, b) => b.hits - a.hits);
+  return scored.map((entry) => entry.job);
+}
+
 const MARKET_SOURCES: MarketSourceSpec[] = [
   {
     sourceKey: 'crawl4ai.remoteok.search.jobs',
     provider: 'crawl4ai_remoteok',
     tierRequired: 'pro',
     costMicro: 150,
-    buildRequest: (input) => ({
+    buildRequest: () => ({
       method: 'POST',
-      body: { keyword: input.keyword, limit: 15 },
+      // Fetch the unfiltered RemoteOK feed once and cache across all seekers' queries.
+      body: { limit: 50 },
     }),
   },
   {
@@ -60,7 +108,8 @@ const MARKET_SOURCES: MarketSourceSpec[] = [
     costMicro: 150,
     buildRequest: (input) => ({
       method: 'POST',
-      body: { category: 'all', keyword: input.keyword, limit: 15 },
+      // Fetch the category feed once and filter locally by multi-word keyword tokens.
+      body: { category: inferWwrCategory(input.keyword), limit: 50 },
     }),
   },
   {
@@ -70,7 +119,11 @@ const MARKET_SOURCES: MarketSourceSpec[] = [
     costMicro: 150,
     buildRequest: (input) => ({
       method: 'POST',
-      body: { keyword: input.keyword, remote: input.remoteOnly ?? true, summarize: false },
+      body: {
+        keyword: input.keyword.split(/\s+/)[0] || input.keyword,
+        remote: input.remoteOnly ?? true,
+        summarize: false,
+      },
     }),
   },
   {
@@ -406,12 +459,15 @@ export async function runMarketSearch(userId: number, input: MarketSearchInput):
     const resultTier: TierLevel = planSlug === 'free' ? 'free' : src.tierRequired;
 
     if (cached) {
-      cacheHits += 1;
-      sourcesQueried.push(src.provider);
-      const jobs = normalizeTregJobs(src.provider, resultTier, cached);
-      await upsertExternalJobs(jobs);
-      collected.push(...jobs);
-      continue;
+      const normalized = normalizeTregJobs(src.provider, resultTier, cached);
+      if (normalized.length > 0) {
+        cacheHits += 1;
+        sourcesQueried.push(src.provider);
+        const matched = filterMarketMatches(normalized, input);
+        await upsertExternalJobs(matched);
+        collected.push(...matched);
+        continue;
+      }
     }
 
     const cap = await checkGlobalAndSourceCaps(src.sourceKey, userId);
@@ -430,17 +486,22 @@ export async function runMarketSearch(userId: number, input: MarketSearchInput):
       await recordSourceCall(src.sourceKey);
       const billed = response.costMicro > 0 ? response.costMicro : src.costMicro;
       totalCostMicro += billed;
-      await saveCachedPayload(cacheKey, src.provider, reqSpec.body ?? {}, response.raw, billed);
-      const jobs = normalizeTregJobs(src.provider, resultTier, response.raw);
-      await upsertExternalJobs(jobs);
-      collected.push(...jobs);
+      const normalized = normalizeTregJobs(src.provider, resultTier, response.raw);
+      if (normalized.length > 0) {
+        await saveCachedPayload(cacheKey, src.provider, reqSpec.body ?? {}, response.raw, billed);
+      }
+      const matched = filterMarketMatches(normalized, input);
+      await upsertExternalJobs(matched);
+      collected.push(...matched);
       sourcesQueried.push(src.provider);
     } catch (err) {
       warnings.push(`${src.provider}: ${err instanceof Error ? err.message : 'unavailable'}`);
     }
   }
 
-  await recordUserUsage(userId, { marketSearches: 1, costMicro: totalCostMicro });
+  if (sourcesQueried.length > 0) {
+    await recordUserUsage(userId, { marketSearches: 1, costMicro: totalCostMicro });
+  }
 
   return {
     jobs: collected,
