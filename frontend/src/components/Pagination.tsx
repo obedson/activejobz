@@ -20,11 +20,11 @@ export default function Pagination({ meta, onPageChange }: PaginationProps) {
   if (meta.total <= meta.limit) return null;
 
   return (
-    <nav className="flex items-center justify-between gap-2 border-t border-slate-200 px-4 py-3 sm:px-6" aria-label="Pagination">
-      <p className="text-sm text-slate-500">
-        Page {meta.page} of {meta.totalPages} - {meta.total} result{meta.total === 1 ? '' : 's'}
+    <nav className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 sm:px-6" aria-label="Pagination">
+      <p className="text-sm text-slate-600">
+        Page {meta.page} of {meta.totalPages} · {meta.total} result{meta.total === 1 ? '' : 's'}
       </p>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <button
           type="button"
           className="btn-secondary px-3 py-1.5"
@@ -37,9 +37,10 @@ export default function Pagination({ meta, onPageChange }: PaginationProps) {
           <button
             key={page}
             type="button"
+            aria-current={page === meta.page ? 'page' : undefined}
             className={cx(
-              'rounded-md px-3 py-1.5 text-sm font-medium',
-              page === meta.page ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100',
+              'rounded-md px-3 py-1.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+              page === meta.page ? 'bg-brand-600 text-white' : 'text-slate-700 hover:bg-slate-100',
             )}
             onClick={() => onPageChange(page)}
           >

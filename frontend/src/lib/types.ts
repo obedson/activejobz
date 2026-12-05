@@ -13,6 +13,7 @@ export type JobStatus = 'draft' | 'published' | 'closed' | 'archived';
 export type EmploymentType = 'full_time' | 'part_time' | 'contract' | 'internship' | 'temporary';
 export type WorkMode = 'remote' | 'hybrid' | 'onsite';
 export type ApplicationStatus = 'submitted' | 'under_review' | 'shortlisted' | 'rejected' | 'hired';
+export type PlanSlug = 'free' | 'pro' | 'premium';
 
 export interface Company {
   employer_id: number;
@@ -53,6 +54,8 @@ export interface Job extends JobSummary {
   responsibilities?: string | null;
   status: JobStatus;
   slug?: string | null;
+  expires_at?: string | null;
+  expiresAt?: string | null;
   applicationCount?: number;
   savedCount?: number;
   applicantCount?: number;
@@ -63,6 +66,7 @@ export interface Application {
   id: number;
   job_id: number;
   seeker_id: number;
+  document_id?: number | null;
   coverLetter?: string | null;
   status: ApplicationStatus;
   matchScore?: number | null;
@@ -143,4 +147,83 @@ export interface Profile {
   skills: Record<string, unknown>[];
   certifications: Record<string, unknown>[];
   referees: Record<string, unknown>[];
+}
+
+export interface SeekerInterests {
+  targetRoles: string[];
+  skills: string[];
+  preferredLocations: string[];
+  workModes: WorkMode[];
+  salaryMin: number | null;
+  salaryMax: number | null;
+  salaryCurrency: string;
+  onboardingCompleted: boolean;
+  updatedAt: string | null;
+}
+
+export interface SubscriptionPlan {
+  slug: PlanSlug;
+  name: string;
+  tagline: string;
+  priceKobo: number;
+  currency: string;
+  maxFollowedCompanies: number | null;
+  weeklyMarketSearches: number | null;
+  dailyRefreshLimit: number;
+  features: string[];
+}
+
+export interface UserSubscriptionView {
+  planSlug: PlanSlug;
+  planName: string;
+  status: string;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  cancelledAt: string | null;
+  limits: {
+    maxFollowedCompanies: number | null;
+    weeklyMarketSearches: number | null;
+    dailyRefreshLimit: number;
+    userDailyCapMicro: number;
+  };
+  usage: {
+    followedCompanies: number;
+    weeklyMarketSearchesUsed: number;
+    todayTrackerRefreshes: number;
+    todayMarketSearches: number;
+    todayEstimatedCostMicro: number;
+  };
+}
+
+export interface CompanyTracker {
+  id: number;
+  company_name: string;
+  careers_url: string;
+  ats_provider: string;
+  board_token: string;
+  domain: string | null;
+  status: string;
+  last_synced_at: string | null;
+  last_error: string | null;
+  created_at: string;
+}
+
+export interface ExternalJob {
+  id: number;
+  provider: string;
+  external_id: string;
+  company_name: string;
+  title: string;
+  location: string | null;
+  work_mode: 'remote' | 'hybrid' | 'onsite' | 'unknown';
+  employment_type: string | null;
+  salary_text: string | null;
+  source_url: string;
+  tier_required: PlanSlug;
+  tags: string[];
+  raw_summary: string | null;
+  posted_at: string | null;
+  fetched_at: string;
+  matchedKeywords: string[];
+  isExternal: true;
 }

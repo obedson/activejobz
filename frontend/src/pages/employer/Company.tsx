@@ -1,16 +1,19 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../../lib/api';
-import type { Company } from '../../lib/types';
 import Alert from '../../components/Alert';
-import Spinner from '../../components/Spinner';
+import ChangePasswordCard from '../../components/ChangePasswordCard';
 import ErrorState from '../../components/ErrorState';
+import Spinner from '../../components/Spinner';
+import { api, formatApiError } from '../../lib/api';
+import { usePageTitle } from '../../lib/useTitle';
+import type { Company } from '../../lib/types';
 
 interface CompanyResponse {
   company: Company;
 }
 
 export default function EmployerCompany() {
+  usePageTitle('Company profile');
   const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -27,36 +30,35 @@ export default function EmployerCompany() {
     isPublished: true,
   });
 
-  useEffect(() => {
-    let cancelled = false;
-    async function load(): Promise<void> {
-      setLoading(true);
-      setError(null);
-      try {
-        const data = await api<CompanyResponse>('/employer/company');
-        if (cancelled) return;
-        const value = data.company;
-        setCompany(value);
-        setForm({
-          companyName: value.company_name ?? '',
-          industry: value.industry ?? '',
-          companySize: value.company_size ?? '',
-          website: value.website ?? '',
-          description: value.description ?? '',
-          location: value.location ?? '',
-          isPublished: value.is_published !== 0,
-        });
-      } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load company profile');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+  const load = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await api<CompanyResponse>('/employer/company', { signal });
+      const value = data.company;
+      setCompany(value);
+      setForm({
+        companyName: value.company_name ?? '',
+        industry: value.industry ?? '',
+        companySize: value.company_size ?? '',
+        website: value.website ?? '',
+        description: value.description ?? '',
+        location: value.location ?? '',
+        isPublished: value.is_published !== 0,
+      });
+    } catch (err) {
+      if ((err as { name?: string })?.name === 'AbortError') return;
+      setError(formatApiError(err, 'Failed to load company profile'));
+    } finally {
+      setLoading(false);
     }
-    void load();
-    return () => {
-      cancelled = true;
-    };
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -79,7 +81,7 @@ export default function EmployerCompany() {
       setCompany(data.company);
       setNotice('Company profile saved.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save company profile');
+      setError(formatApiError(err, 'Could not save company profile'));
     } finally {
       setSaving(false);
     }
@@ -89,22 +91,22 @@ export default function EmployerCompany() {
   if (error && !company) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-12">
-        <ErrorState message={error} onRetry={() => window.location.reload()} />
+        <ErrorState message={error} onRetry={() => void load()} />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-6">
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      <div>
         <h1 className="text-2xl font-bold text-slate-900">Company profile</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-600">
           This information appears on your public company page and job listings.
         </p>
       </div>
 
-      {notice && <div className="mb-4"><Alert variant="success">{notice}</Alert></div>}
-      {error && <div className="mb-4"><Alert variant="error">{error}</Alert></div>}
+      {notice && <Alert variant="success">{notice}</Alert>}
+      {error && <Alert variant="error">{error}</Alert>}
 
       <form onSubmit={save} className="card px-5 py-5">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -152,6 +154,7 @@ export default function EmployerCompany() {
               id="website"
               className="input"
               type="url"
+              placeholder="https://example.com"
               value={form.website}
               onChange={(event) => setForm((prev) => ({ ...prev, website: event.target.value }))}
             />
@@ -167,8 +170,9 @@ export default function EmployerCompany() {
           </div>
         </div>
 
-        <label className="mt-4 flex items-center gap-2 text-sm text-slate-700">
+        <label htmlFor="isPublished" className="mt-4 flex items-center gap-2 text-sm text-slate-700">
           <input
+            id="isPublished"
             type="checkbox"
             className="h-4 w-4 rounded border-slate-300"
             checked={form.isPublished}
@@ -177,7 +181,7 @@ export default function EmployerCompany() {
           Publish my company profile and open jobs
         </label>
 
-        <div className="mt-5 flex items-center gap-3">
+        <div className="mt-5 flex flex-wrap items-center gap-3">
           <button type="submit" className="btn-primary" disabled={saving}>
             {saving ? 'Saving...' : 'Save company profile'}
           </button>
@@ -188,6 +192,8 @@ export default function EmployerCompany() {
           )}
         </div>
       </form>
+
+      <ChangePasswordCard />
     </div>
   );
 }

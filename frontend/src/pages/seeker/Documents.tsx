@@ -1,13 +1,15 @@
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, getToken } from '../../lib/api';
+import Alert from '../../components/Alert';
+import ConfirmModal from '../../components/ConfirmModal';
+import EmptyState from '../../components/EmptyState';
+import ErrorState from '../../components/ErrorState';
+import PageHeader from '../../components/PageHeader';
+import Spinner from '../../components/Spinner';
+import { api, downloadApiFile, formatApiError } from '../../lib/api';
+import { usePageTitle } from '../../lib/useTitle';
 import type { DocumentItem } from '../../lib/types';
 import { formatBytes, formatDate } from '../../lib/utils';
-import Alert from '../../components/Alert';
-import Spinner from '../../components/Spinner';
-import ErrorState from '../../components/ErrorState';
-import EmptyState from '../../components/EmptyState';
-import PageHeader from '../../components/PageHeader';
 
 interface DocumentsResponse {
   documents: DocumentItem[];
@@ -20,43 +22,58 @@ const KIND_LABELS: Record<DocumentItem['kind'], string> = {
   other: 'Other',
 };
 
+const MAX_BYTES = 10 * 1024 * 1024;
+const ALLOWED_EXT_RE = /\.(pdf|doc|docx|png|jpe?g)$/i;
+
 export default function SeekerDocuments() {
+  usePageTitle('Documents');
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [kind, setKind] = useState<DocumentItem['kind']>('cv');
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [confirmDoc, setConfirmDoc] = useState<DocumentItem | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
-    setError(null);
+    setLoadError(null);
     try {
       const data = await api<DocumentsResponse>('/documents');
       setDocuments(data.documents);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load documents');
+      setLoadError(formatApiError(err, 'Failed to load documents'));
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [load]);
 
   const upload = async (event: FormEvent) => {
     event.preventDefault();
+    setActionError(null);
+    setNotice(null);
     if (!file) {
-      setError('Choose a file to upload');
+      setActionError('Choose a file to upload');
       return;
     }
+    if (!ALLOWED_EXT_RE.test(file.name)) {
+      setActionError('Unsupported file extension. Upload PDF, DOC, DOCX, PNG or JPG.');
+      return;
+    }
+    if (file.size > MAX_BYTES) {
+      setActionError('File exceeds the 10 MB size limit.');
+      return;
+    }
+
     setUploading(true);
-    setError(null);
-    setNotice(null);
     try {
       const formData = new FormData();
       formData.append('file', file);
@@ -68,54 +85,46 @@ export default function SeekerDocuments() {
       if (fileInput.current) fileInput.current.value = '';
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed');
+      setActionError(formatApiError(err, 'Upload failed'));
     } finally {
       setUploading(false);
     }
   };
 
-  const download = async (document: DocumentItem) => {
+  const download = async (doc: DocumentItem) => {
+    setActionError(null);
     try {
-      const response = await fetch(`/api/documents/${document.id}/download`, {
-        headers: getToken() ? { Authorization: `Bearer ${getToken()}` } : {},
-      });
-      if (!response.ok) throw new Error('Download failed');
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const anchor = window.document.createElement('a');
-      anchor.href = url;
-      anchor.download = document.file_name;
-      anchor.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      setError('Could not download the document');
+      await downloadApiFile(`/documents/${doc.id}/download`, doc.file_name);
+    } catch (err) {
+      setActionError(formatApiError(err, 'Could not download the document'));
     }
   };
 
-  const makePrimary = async (document: DocumentItem) => {
-    setBusyId(document.id);
-    setError(null);
+  const makePrimary = async (doc: DocumentItem) => {
+    setBusyId(doc.id);
+    setActionError(null);
     try {
-      await api(`/documents/${document.id}/primary`, { method: 'POST' });
+      await api(`/documents/${doc.id}/primary`, { method: 'POST' });
       setNotice('Primary CV updated.');
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not update primary CV');
+      setActionError(formatApiError(err, 'Could not update primary CV'));
     } finally {
       setBusyId(null);
     }
   };
 
-  const remove = async (document: DocumentItem) => {
-    if (!window.confirm(`Delete "${document.file_name}"? This cannot be undone.`)) return;
-    setBusyId(document.id);
-    setError(null);
+  const confirmDelete = async () => {
+    if (!confirmDoc) return;
+    setBusyId(confirmDoc.id);
+    setActionError(null);
     try {
-      await api(`/documents/${document.id}`, { method: 'DELETE' });
+      await api(`/documents/${confirmDoc.id}`, { method: 'DELETE' });
       setNotice('Document deleted.');
+      setConfirmDoc(null);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not delete document');
+      setActionError(formatApiError(err, 'Could not delete document'));
     } finally {
       setBusyId(null);
     }
@@ -131,7 +140,7 @@ export default function SeekerDocuments() {
       <div className="grid gap-6 lg:grid-cols-3">
         <form onSubmit={upload} className="card h-fit px-5 py-5 lg:col-span-1">
           <h2 className="text-base font-semibold text-slate-900">Upload a document</h2>
-          <p className="mt-1 text-xs text-slate-500">PDF, DOC, DOCX, PNG or JPG up to 10 MB.</p>
+          <p className="mt-1 text-xs text-slate-600">PDF, DOC, DOCX, PNG or JPG up to 10 MB.</p>
 
           <div className="mt-4">
             <label className="label" htmlFor="kind">Document type</label>
@@ -166,10 +175,12 @@ export default function SeekerDocuments() {
 
         <div className="lg:col-span-2">
           {notice && <div className="mb-4"><Alert variant="success">{notice}</Alert></div>}
-          {error && <div className="mb-4"><Alert variant="error">{error}</Alert></div>}
+          {actionError && <div className="mb-4"><Alert variant="error">{actionError}</Alert></div>}
 
           {loading ? (
             <Spinner full />
+          ) : loadError ? (
+            <ErrorState message={loadError} onRetry={() => void load()} />
           ) : documents.length === 0 ? (
             <EmptyState
               title="No documents yet"
@@ -183,8 +194,8 @@ export default function SeekerDocuments() {
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-slate-900">{document.file_name}</p>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          <span className="badge bg-slate-100 text-slate-600">{KIND_LABELS[document.kind]}</span>
+                        <p className="mt-0.5 text-xs text-slate-600">
+                          <span className="badge bg-slate-100 text-slate-700">{KIND_LABELS[document.kind]}</span>
                           <span className="ml-2">{formatBytes(document.file_size)}</span>
                           <span className="ml-2">{formatDate(document.created_at)}</span>
                           {document.is_primary_cv ? (
@@ -193,24 +204,31 @@ export default function SeekerDocuments() {
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <button type="button" className="btn-secondary px-3 py-1.5 text-xs" onClick={() => download(document)}>
+                        <button
+                          type="button"
+                          aria-label={`Download ${document.file_name}`}
+                          className="btn-secondary px-3 py-1.5 text-xs"
+                          onClick={() => void download(document)}
+                        >
                           Download
                         </button>
                         {document.kind === 'cv' && !document.is_primary_cv && (
                           <button
                             type="button"
+                            aria-label={`Set ${document.file_name} as primary CV`}
                             className="btn-secondary px-3 py-1.5 text-xs"
                             disabled={busyId === document.id}
-                            onClick={() => makePrimary(document)}
+                            onClick={() => void makePrimary(document)}
                           >
                             Make primary
                           </button>
                         )}
                         <button
                           type="button"
+                          aria-label={`Delete ${document.file_name}`}
                           className="btn-danger px-3 py-1.5 text-xs"
                           disabled={busyId === document.id}
-                          onClick={() => remove(document)}
+                          onClick={() => setConfirmDoc(document)}
                         >
                           Delete
                         </button>
@@ -222,12 +240,22 @@ export default function SeekerDocuments() {
             </div>
           )}
 
-          <p className="mt-4 text-xs text-slate-500">
+          <p className="mt-4 text-xs text-slate-600">
             Need a tailored CV or cover letter?{' '}
-            <Link to="/jobs" className="text-brand-600">Open a job</Link> and use the AI tools on the apply panel.
+            <Link to="/jobs" className="font-medium text-brand-600">Open a job</Link> and use the AI tools on the apply panel.
           </p>
         </div>
       </div>
+
+      <ConfirmModal
+        open={confirmDoc !== null}
+        title="Delete document"
+        message={confirmDoc ? `Delete "${confirmDoc.file_name}"? This cannot be undone.` : ''}
+        confirmLabel="Delete"
+        busy={busyId !== null}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setConfirmDoc(null)}
+      />
     </div>
   );
 }

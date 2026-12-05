@@ -1,13 +1,15 @@
-import { FormEvent, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { api, buildQuery, ApiError } from '../../lib/api';
-import { useAuth } from '../../lib/auth';
-import type { JobSummary, PageMeta } from '../../lib/types';
-import JobCard from '../../components/JobCard';
-import Spinner from '../../components/Spinner';
-import ErrorState from '../../components/ErrorState';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import Alert from '../../components/Alert';
 import EmptyState from '../../components/EmptyState';
+import ErrorState from '../../components/ErrorState';
+import JobCard from '../../components/JobCard';
 import Pagination from '../../components/Pagination';
+import Spinner from '../../components/Spinner';
+import { ApiError, api, buildQuery, formatApiError } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
+import { usePageTitle } from '../../lib/useTitle';
+import type { JobSummary, PageMeta } from '../../lib/types';
 
 interface JobsResponse {
   jobs: JobSummary[];
@@ -29,7 +31,10 @@ const MODE_OPTIONS = [
 ];
 
 export default function Jobs() {
+  usePageTitle('Jobs');
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
 
   const [form, setForm] = useState({
@@ -47,34 +52,42 @@ export default function Jobs() {
   const [toggleError, setToggleError] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    async function load(): Promise<void> {
-      setLoading(true);
-      setError(null);
-      try {
-        const query = buildQuery({
-          search: searchParams.get('search') ?? undefined,
-          location: searchParams.get('location') ?? undefined,
-          employmentType: searchParams.get('employmentType') ?? undefined,
-          workMode: searchParams.get('workMode') ?? undefined,
-          page: searchParams.get('page') ?? undefined,
-          limit: 10,
-        });
-        const data = await api<JobsResponse>(`/jobs${query}`);
-        if (cancelled) return;
-        setJobs(data.jobs);
-        setMeta(data.meta);
-      } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load jobs');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
+    setForm({
+      search: searchParams.get('search') ?? '',
+      location: searchParams.get('location') ?? '',
+      employmentType: searchParams.get('employmentType') ?? '',
+      workMode: searchParams.get('workMode') ?? '',
+    });
   }, [searchParams]);
+
+  const loadJobs = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const query = buildQuery({
+        search: searchParams.get('search') ?? undefined,
+        location: searchParams.get('location') ?? undefined,
+        employmentType: searchParams.get('employmentType') ?? undefined,
+        workMode: searchParams.get('workMode') ?? undefined,
+        page: searchParams.get('page') ?? undefined,
+        limit: 10,
+      });
+      const data = await api<JobsResponse>(`/jobs${query}`, { signal });
+      setJobs(data.jobs);
+      setMeta(data.meta);
+    } catch (err) {
+      if ((err as { name?: string })?.name === 'AbortError') return;
+      setError(formatApiError(err, 'Failed to load jobs'));
+    } finally {
+      setLoading(false);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadJobs(controller.signal);
+    return () => controller.abort();
+  }, [loadJobs]);
 
   useEffect(() => {
     if (user?.role !== 'job_seeker') return;
@@ -111,10 +124,10 @@ export default function Jobs() {
       });
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        window.location.assign('/login');
+        navigate('/login', { state: { from: `${location.pathname}${location.search}` } });
         return;
       }
-      setToggleError(err instanceof Error ? err.message : 'Could not save job');
+      setToggleError(formatApiError(err, 'Could not save job'));
     } finally {
       setToggleBusy(null);
     }
@@ -124,8 +137,17 @@ export default function Jobs() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <h1 className="text-2xl font-bold text-slate-900">Jobs</h1>
-      <p className="mt-1 text-sm text-slate-500">Search open roles from verified employers.</p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Jobs</h1>
+          <p className="mt-1 text-sm text-slate-600">Search open roles from verified employers.</p>
+        </div>
+        {user?.role === 'job_seeker' && (
+          <Link to="/discover" className="btn-secondary">
+            AI Job Search &amp; Tracked Boards
+          </Link>
+        )}
+      </div>
 
       <form onSubmit={submit} className="card mt-6 grid gap-3 px-4 py-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="sm:col-span-2 lg:col-span-1">
@@ -182,13 +204,13 @@ export default function Jobs() {
         </div>
       </form>
 
-      {toggleError && <p className="mt-4 text-sm text-rose-600">{toggleError}</p>}
+      {toggleError && <div className="mt-4"><Alert variant="error">{toggleError}</Alert></div>}
 
       <div className="mt-6">
         {loading ? (
           <Spinner full />
         ) : error ? (
-          <ErrorState message={error} onRetry={() => setSearchParams(new URLSearchParams(searchParams))} />
+          <ErrorState message={error} onRetry={() => void loadJobs()} />
         ) : jobs.length === 0 ? (
           <EmptyState
             title="No jobs found"
@@ -197,7 +219,7 @@ export default function Jobs() {
           />
         ) : (
           <>
-            <p className="mb-3 text-sm text-slate-500">{resultCount}</p>
+            <p className="mb-3 text-sm text-slate-600">{resultCount}</p>
             <div className="grid gap-4">
               {jobs.map((job) => (
                 <JobCard
@@ -205,7 +227,7 @@ export default function Jobs() {
                   job={job}
                   footer={
                     user?.role === 'job_seeker' ? (
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-3">
                         <button
                           type="button"
                           className="btn-secondary px-3 py-1.5 text-xs"
@@ -215,7 +237,7 @@ export default function Jobs() {
                           {savedIds.has(job.id) ? 'Saved' : 'Save job'}
                         </button>
                         {savedIds.has(job.id) && (
-                          <span className="text-xs text-slate-500">Find it under Saved jobs</span>
+                          <span className="text-xs text-slate-600">Find it under Saved jobs</span>
                         )}
                       </div>
                     ) : undefined
@@ -225,11 +247,14 @@ export default function Jobs() {
             </div>
             {meta && (
               <div className="mt-6 border-t border-slate-200">
-                <Pagination meta={meta} onPageChange={(nextPage) => {
-                  const next = new URLSearchParams(searchParams);
-                  next.set('page', String(nextPage));
-                  setSearchParams(next);
-                }} />
+                <Pagination
+                  meta={meta}
+                  onPageChange={(nextPage) => {
+                    const next = new URLSearchParams(searchParams);
+                    next.set('page', String(nextPage));
+                    setSearchParams(next);
+                  }}
+                />
               </div>
             )}
           </>

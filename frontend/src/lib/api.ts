@@ -1,4 +1,4 @@
-const BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? '/api';
+export const BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? '/api';
 const TOKEN_KEY = 'activejobz_token';
 
 export class ApiError extends Error {
@@ -14,6 +14,11 @@ export class ApiError extends Error {
 }
 
 let authToken: string | null = localStorage.getItem(TOKEN_KEY);
+let unauthorizedHandler: (() => void) | null = null;
+
+export function onUnauthorized(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
 
 export function setToken(token: string | null): void {
   authToken = token;
@@ -23,6 +28,23 @@ export function setToken(token: string | null): void {
 
 export function getToken(): string | null {
   return authToken;
+}
+
+export function formatApiError(err: unknown, fallback = 'Something went wrong'): string {
+  if (err instanceof ApiError) {
+    const details = err.details as { fieldErrors?: Record<string, string[]>; formErrors?: string[] } | undefined;
+    if (details?.fieldErrors) {
+      const messages = Object.entries(details.fieldErrors)
+        .flatMap(([field, errs]) => (errs && errs.length > 0 ? [`${field}: ${errs[0]}`] : []));
+      if (messages.length > 0) return messages.join(' • ');
+    }
+    if (details?.formErrors && details.formErrors.length > 0) {
+      return details.formErrors.join(' • ');
+    }
+    return err.message;
+  }
+  if (err instanceof Error) return err.message;
+  return fallback;
 }
 
 interface RequestOptions {
@@ -66,11 +88,42 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   }
 
   if (!response.ok) {
+    if (response.status === 401 && authToken && !path.startsWith('/auth/login') && !path.startsWith('/auth/register')) {
+      unauthorizedHandler?.();
+    }
     const error = (data as { error?: { message?: string; details?: unknown } } | null)?.error;
     throw new ApiError(response.status, error?.message ?? `Request failed (${response.status})`, error?.details);
   }
 
   return data as T;
+}
+
+export async function downloadApiFile(path: string, filename: string): Promise<void> {
+  const headers: Record<string, string> = {};
+  if (authToken) headers.Authorization = `Bearer ${authToken}`;
+
+  const response = await fetch(`${BASE_URL}${path}`, { headers });
+  if (!response.ok) {
+    const text = await response.text();
+    let msg = `Download failed (${response.status})`;
+    try {
+      const parsed = JSON.parse(text) as { error?: { message?: string } };
+      if (parsed.error?.message) msg = parsed.error.message;
+    } catch {
+      // ignore non-JSON error
+    }
+    throw new ApiError(response.status, msg);
+  }
+
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
 }
 
 export function buildQuery(params: Record<string, string | number | undefined>): string {

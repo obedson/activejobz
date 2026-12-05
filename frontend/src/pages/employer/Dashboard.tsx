@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../../lib/api';
-import type { ApplicationStatus } from '../../lib/types';
 import Alert from '../../components/Alert';
-import Spinner from '../../components/Spinner';
-import ErrorState from '../../components/ErrorState';
 import EmptyState from '../../components/EmptyState';
+import ErrorState from '../../components/ErrorState';
+import Spinner from '../../components/Spinner';
 import StatusBadge from '../../components/StatusBadge';
+import { api, formatApiError } from '../../lib/api';
+import { usePageTitle } from '../../lib/useTitle';
+import type { ApplicationStatus } from '../../lib/types';
 
 interface DashboardResponse {
   company: {
@@ -34,36 +35,36 @@ interface DashboardResponse {
 }
 
 export default function EmployerDashboard() {
+  usePageTitle('Employer dashboard');
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function load(): Promise<void> {
-      setLoading(true);
-      setError(null);
-      try {
-        const result = await api<DashboardResponse>('/employer/dashboard');
-        if (cancelled) return;
-        setData(result);
-      } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load dashboard');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+  const load = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await api<DashboardResponse>('/employer/dashboard', { signal });
+      setData(result);
+    } catch (err) {
+      if ((err as { name?: string })?.name === 'AbortError') return;
+      setError(formatApiError(err, 'Failed to load dashboard'));
+    } finally {
+      setLoading(false);
     }
-    void load();
-    return () => {
-      cancelled = true;
-    };
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
 
   if (loading) return <Spinner full />;
   if (error || !data) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-12">
-        <ErrorState message={error ?? 'Failed to load dashboard'} onRetry={() => window.location.reload()} />
+        <ErrorState message={error ?? 'Failed to load dashboard'} onRetry={() => void load()} />
       </div>
     );
   }
@@ -82,7 +83,7 @@ export default function EmployerDashboard() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">{company.company_name || 'Your company'}</h1>
-          <p className="mt-1 text-sm text-slate-500">Hiring overview for your company.</p>
+          <p className="mt-1 text-sm text-slate-600">Hiring overview for your company.</p>
         </div>
         <Link to="/employer/jobs/new" className="btn-primary">Post a job</Link>
       </div>
@@ -92,7 +93,7 @@ export default function EmployerDashboard() {
           <Alert variant="warning">
             Your company profile is incomplete. Employers must complete their company profile before
             posting jobs.{' '}
-            <Link to="/employer/company" className="font-medium underline">Complete company profile</Link>
+            <Link to="/employer/company" className="font-semibold underline">Complete company profile</Link>
           </Alert>
         </div>
       )}
@@ -100,7 +101,7 @@ export default function EmployerDashboard() {
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat) => (
           <Link key={stat.label} to={stat.to} className="card px-5 py-4 transition hover:border-brand-500">
-            <p className="text-sm text-slate-500">{stat.label}</p>
+            <p className="text-sm text-slate-600">{stat.label}</p>
             <p className="mt-1 text-2xl font-bold text-slate-900">{stat.value}</p>
           </Link>
         ))}
@@ -132,9 +133,9 @@ export default function EmployerDashboard() {
                       <p className="truncate text-sm font-medium text-slate-900">
                         {applicant.first_name} {applicant.last_name}
                       </p>
-                      <p className="truncate text-xs text-slate-500">
+                      <p className="truncate text-xs text-slate-600">
                         {applicant.job_title}
-                        {applicant.match_score != null && ` - Match ${Math.round(applicant.match_score * 100)}%`}
+                        {applicant.match_score != null && ` · Match ${Math.round(applicant.match_score * 100)}%`}
                       </p>
                     </div>
                     <StatusBadge status={applicant.status} />

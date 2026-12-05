@@ -1,13 +1,15 @@
 import { FormEvent, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ApiError } from '../../lib/api';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import Alert from '../../components/Alert';
+import { formatApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import type { Role } from '../../lib/types';
+import { usePageTitle } from '../../lib/useTitle';
 import { cx } from '../../lib/utils';
-import Alert from '../../components/Alert';
 
 export default function Register() {
-  const { register } = useAuth();
+  usePageTitle('Create account');
+  const { user, register } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -21,6 +23,10 @@ export default function Register() {
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  if (user) {
+    return <Navigate to={user.role === 'employer' ? '/employer' : '/dashboard'} replace />;
+  }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -52,8 +58,7 @@ export default function Register() {
       });
       navigate(role === 'employer' ? '/employer/company' : '/dashboard', { replace: true });
     } catch (err) {
-      if (err instanceof ApiError) setError(err.message);
-      else setError('Registration failed. Please try again.');
+      setError(formatApiError(err, 'Registration failed. Please try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -62,16 +67,18 @@ export default function Register() {
   const roleCard = (value: Role, title: string, description: string) => (
     <button
       type="button"
+      role="radio"
+      aria-checked={role === value}
       onClick={() => setRole(value)}
       className={cx(
-        'flex-1 rounded-xl border px-4 py-4 text-left transition',
+        'flex-1 rounded-xl border px-4 py-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
         role === value
           ? 'border-brand-500 bg-brand-50 ring-2 ring-brand-100'
           : 'border-slate-200 bg-white hover:border-slate-300',
       )}
     >
       <span className="block font-semibold text-slate-900">{title}</span>
-      <span className="mt-1 block text-xs text-slate-500">{description}</span>
+      <span className="mt-1 block text-xs text-slate-600">{description}</span>
     </button>
   );
 
@@ -79,13 +86,13 @@ export default function Register() {
     <div className="mx-auto flex max-w-2xl flex-col px-4 py-12">
       <div className="card px-6 py-8">
         <h1 className="text-2xl font-bold text-slate-900">Create your account</h1>
-        <p className="mt-1 text-sm text-slate-500">Tell us how you want to use ActiveJobz.</p>
+        <p className="mt-1 text-sm text-slate-600">Tell us how you want to use Active Jobs Zone.</p>
 
         {error && <div className="mt-4"><Alert variant="error">{error}</Alert></div>}
 
         <form onSubmit={submit} className="mt-6 space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row">
-            {roleCard('job_seeker', 'Job seeker', 'Build a profile, upload a CV and apply to jobs.')}
+          <div className="flex flex-col gap-3 sm:flex-row" role="radiogroup" aria-label="Account role">
+            {roleCard('job_seeker', 'Job seeker', 'Build a profile, upload a CV, use AI job search and apply.')}
             {roleCard('employer', 'Employer', 'Post jobs and manage your hiring pipeline.')}
           </div>
 
@@ -159,10 +166,11 @@ export default function Register() {
                 className="input"
                 autoComplete="new-password"
                 required
+                minLength={8}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
               />
-              <p className="mt-1 text-xs text-slate-500">At least 8 characters.</p>
+              <p className="mt-1 text-xs text-slate-600">At least 8 characters.</p>
             </div>
             <div>
               <label className="label" htmlFor="confirm">Confirm password</label>
@@ -172,6 +180,7 @@ export default function Register() {
                 className="input"
                 autoComplete="new-password"
                 required
+                minLength={8}
                 value={confirm}
                 onChange={(event) => setConfirm(event.target.value)}
               />
@@ -183,7 +192,7 @@ export default function Register() {
           </button>
         </form>
 
-        <p className="mt-4 text-center text-sm text-slate-500">
+        <p className="mt-4 text-center text-sm text-slate-600">
           Already have an account?{' '}
           <Link to="/login" className="font-medium text-brand-600 hover:text-brand-700">
             Log in

@@ -1,11 +1,13 @@
 import { FormEvent, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ApiError } from '../../lib/api';
-import { useAuth } from '../../lib/auth';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import Alert from '../../components/Alert';
+import { formatApiError } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
+import { usePageTitle } from '../../lib/useTitle';
 
 export default function Login() {
-  const { login } = useAuth();
+  usePageTitle('Log in');
+  const { user, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
@@ -15,16 +17,19 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  if (user) {
+    return <Navigate to={from ?? (user.role === 'employer' ? '/employer' : '/dashboard')} replace />;
+  }
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setSubmitting(true);
     setError(null);
     try {
-      const user = await login(email.trim(), password);
-      navigate(from ?? (user.role === 'employer' ? '/employer' : '/dashboard'), { replace: true });
+      const loggedIn = await login(email.trim(), password);
+      navigate(from ?? (loggedIn.role === 'employer' ? '/employer' : '/dashboard'), { replace: true });
     } catch (err) {
-      if (err instanceof ApiError) setError(err.message);
-      else setError('Login failed. Please try again.');
+      setError(formatApiError(err, 'Login failed. Please try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -34,7 +39,7 @@ export default function Login() {
     <div className="mx-auto flex max-w-md flex-col px-4 py-12">
       <div className="card px-6 py-8">
         <h1 className="text-2xl font-bold text-slate-900">Welcome back</h1>
-        <p className="mt-1 text-sm text-slate-500">Log in to continue to ActiveJobz.</p>
+        <p className="mt-1 text-sm text-slate-600">Log in to continue to Active Jobs Zone.</p>
 
         {error && <div className="mt-4"><Alert variant="error">{error}</Alert></div>}
 
@@ -68,8 +73,8 @@ export default function Login() {
           </button>
         </form>
 
-        <p className="mt-4 text-center text-sm text-slate-500">
-          New to ActiveJobz?{' '}
+        <p className="mt-4 text-center text-sm text-slate-600">
+          New to Active Jobs Zone?{' '}
           <Link to="/register" className="font-medium text-brand-600 hover:text-brand-700">
             Create an account
           </Link>

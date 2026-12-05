@@ -1,11 +1,12 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../lib/api';
-import { useAuth } from '../lib/auth';
-import type { Company, JobSummary, PageMeta } from '../lib/types';
+import ErrorState from '../components/ErrorState';
 import JobCard from '../components/JobCard';
 import Spinner from '../components/Spinner';
-import ErrorState from '../components/ErrorState';
+import { api, formatApiError } from '../lib/api';
+import { useAuth } from '../lib/auth';
+import { usePageTitle } from '../lib/useTitle';
+import type { Company, JobSummary, PageMeta } from '../lib/types';
 
 interface JobsResponse {
   jobs: JobSummary[];
@@ -17,6 +18,7 @@ interface CompaniesResponse {
 }
 
 export default function Home() {
+  usePageTitle();
   const navigate = useNavigate();
   const { user } = useAuth();
   const [keyword, setKeyword] = useState('');
@@ -25,28 +27,29 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function load(): Promise<void> {
-      try {
-        const [jobData, companyData] = await Promise.all([
-          api<JobsResponse>('/jobs?limit=6'),
-          api<CompaniesResponse>('/companies'),
-        ]);
-        if (cancelled) return;
-        setJobs(jobData.jobs);
-        setCompanies(companyData.companies.slice(0, 6));
-      } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load homepage');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+  const load = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [jobData, companyData] = await Promise.all([
+        api<JobsResponse>('/jobs?limit=6', { signal }),
+        api<CompaniesResponse>('/companies', { signal }),
+      ]);
+      setJobs(jobData.jobs);
+      setCompanies(companyData.companies.slice(0, 6));
+    } catch (err) {
+      if ((err as { name?: string })?.name === 'AbortError') return;
+      setError(formatApiError(err, 'Failed to load homepage'));
+    } finally {
+      setLoading(false);
     }
-    void load();
-    return () => {
-      cancelled = true;
-    };
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
 
   const search = (event: FormEvent) => {
     event.preventDefault();
@@ -56,15 +59,18 @@ export default function Home() {
 
   return (
     <div>
-      <section className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <section className="border-b border-slate-200 bg-gradient-to-b from-white to-slate-50/70">
+        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
           <div className="max-w-2xl">
-            <h1 className="text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
+            <span className="inline-flex items-center rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
+              Active Jobs Zone
+            </span>
+            <h1 className="mt-4 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
               Find work that fits your profile
             </h1>
-            <p className="mt-4 text-lg text-slate-600">
-              ActiveJobz matches your skills and experience to the right roles, keeps your CV and
-              documents in one place, and tracks every application.
+            <p className="mt-4 text-lg leading-7 text-slate-600">
+              Active Jobs Zone matches your skills and experience to the right roles, keeps your CV and
+              documents in one place, and pairs employer vacancies with AI-assisted job discovery.
             </p>
             <form onSubmit={search} className="mt-8 flex flex-col gap-3 sm:flex-row">
               <input
@@ -77,11 +83,17 @@ export default function Home() {
               <button type="submit" className="btn-primary">Search jobs</button>
             </form>
             <div className="mt-6 flex flex-wrap gap-3">
-              <Link to={user ? (user.role === 'employer' ? '/employer' : '/dashboard') : '/register?role=job_seeker'} className="btn-secondary">
-                {user?.role === 'employer' ? 'Employer dashboard' : 'Browse as job seeker'}
+              <Link
+                to={user ? (user.role === 'employer' ? '/employer' : '/dashboard') : '/register?role=job_seeker'}
+                className="btn-secondary"
+              >
+                {user?.role === 'employer' ? 'Employer dashboard' : user ? 'Seeker dashboard' : 'Browse as job seeker'}
               </Link>
-              <Link to={user?.role === 'employer' ? '/employer/jobs/new' : '/register?role=employer'} className="btn-secondary">
-                {user?.role === 'employer' ? 'Post a job' : 'Post a job'}
+              <Link
+                to={user?.role === 'employer' ? '/employer/jobs/new' : user ? '/discover' : '/register?role=employer'}
+                className="btn-secondary"
+              >
+                {user?.role === 'employer' ? 'Post a job' : user ? 'AI Job Search' : 'Post a job'}
               </Link>
             </div>
           </div>
@@ -98,9 +110,9 @@ export default function Home() {
         {loading ? (
           <Spinner full />
         ) : error ? (
-          <ErrorState message={error} onRetry={() => window.location.reload()} />
+          <ErrorState message={error} onRetry={() => void load()} />
         ) : jobs.length === 0 ? (
-          <p className="card px-6 py-10 text-center text-sm text-slate-500">No open jobs yet. Check back soon.</p>
+          <p className="card px-6 py-10 text-center text-sm text-slate-600">No open jobs yet. Check back soon.</p>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {jobs.map((job) => (
@@ -113,28 +125,35 @@ export default function Home() {
       <section className="border-t border-slate-200 bg-white">
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
           <h2 className="mb-6 text-xl font-semibold text-slate-900">Hiring companies</h2>
-          {companies.length === 0 ? (
-            <p className="text-sm text-slate-500">No companies have published their profile yet.</p>
+          {loading ? (
+            <Spinner />
+          ) : error ? (
+            <p className="text-sm text-slate-600">Companies could not be loaded while offline.</p>
+          ) : companies.length === 0 ? (
+            <p className="text-sm text-slate-600">No companies have published their profile yet.</p>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {companies.map((company) => (
                 <Link
                   key={company.employer_id}
                   to={`/companies/${company.company_slug}`}
-                  className="card block px-5 py-4 transition hover:border-brand-500 hover:shadow"
+                  className="card block px-5 py-4 transition hover:border-brand-500 hover:shadow-md"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 text-sm font-bold text-brand-700">
+                    <span
+                      aria-hidden="true"
+                      className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 text-sm font-bold text-brand-700"
+                    >
                       {company.company_name.slice(0, 1).toUpperCase()}
                     </span>
                     <div className="min-w-0">
                       <h3 className="truncate font-semibold text-slate-900">{company.company_name}</h3>
-                      <p className="truncate text-xs text-slate-500">{company.industry ?? 'Company'}</p>
+                      <p className="truncate text-xs text-slate-600">{company.industry ?? 'Company'}</p>
                     </div>
                   </div>
-                  <p className="mt-3 text-xs text-slate-500">
+                  <p className="mt-3 text-xs text-slate-600">
                     {company.open_jobs ?? 0} open job{(company.open_jobs ?? 0) === 1 ? '' : 's'}
-                    {company.location ? ` - ${company.location}` : ''}
+                    {company.location ? ` · ${company.location}` : ''}
                   </p>
                 </Link>
               ))}

@@ -1,11 +1,13 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../../lib/api';
-import type { Profile } from '../../lib/types';
-import { cx } from '../../lib/utils';
 import Alert from '../../components/Alert';
-import Spinner from '../../components/Spinner';
+import ChangePasswordCard from '../../components/ChangePasswordCard';
+import ConfirmModal from '../../components/ConfirmModal';
 import ErrorState from '../../components/ErrorState';
+import Spinner from '../../components/Spinner';
+import { api, formatApiError } from '../../lib/api';
+import { usePageTitle } from '../../lib/useTitle';
+import type { Profile } from '../../lib/types';
 
 type SectionItem = Record<string, unknown>;
 type FormState = Record<string, string>;
@@ -13,7 +15,7 @@ type FormState = Record<string, string>;
 interface FieldConfig {
   name: string;
   label: string;
-  type?: 'text' | 'date' | 'number' | 'select' | 'textarea';
+  type?: 'text' | 'date' | 'number' | 'select' | 'textarea' | 'url' | 'email';
   required?: boolean;
   placeholder?: string;
   options?: Array<{ value: string; label: string }>;
@@ -23,6 +25,7 @@ interface CrudSectionProps {
   title: string;
   items: SectionItem[];
   renderItem: (item: SectionItem) => React.ReactNode;
+  itemLabel: (item: SectionItem) => string;
   emptyLabel: string;
   fields: FieldConfig[];
   toForm: (item: SectionItem) => FormState;
@@ -39,6 +42,7 @@ function CrudSection({
   title,
   items,
   renderItem,
+  itemLabel,
   emptyLabel,
   fields,
   toForm,
@@ -52,6 +56,7 @@ function CrudSection({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmItem, setConfirmItem] = useState<SectionItem | null>(null);
 
   const startAdd = () => {
     setEditingId(null);
@@ -94,22 +99,23 @@ function CrudSection({
       setForm({});
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save entry');
+      setError(formatApiError(err, 'Could not save entry'));
     } finally {
       setBusy(false);
     }
   };
 
-  const remove = async (item: SectionItem) => {
-    if (!window.confirm('Delete this entry?')) return;
+  const confirmRemove = async () => {
+    if (!confirmItem) return;
     setBusy(true);
     setError(null);
     try {
-      await api(`${basePath}/${item.id}`, { method: 'DELETE' });
+      await api(`${basePath}/${confirmItem.id}`, { method: 'DELETE' });
+      setConfirmItem(null);
       setNotice('Entry deleted.');
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not delete entry');
+      setError(formatApiError(err, 'Could not delete entry'));
     } finally {
       setBusy(false);
     }
@@ -139,6 +145,7 @@ function CrudSection({
                   <textarea
                     id={`${basePath}-${field.name}`}
                     className="input min-h-24"
+                    required={field.required}
                     value={form[field.name] ?? ''}
                     placeholder={field.placeholder}
                     onChange={(event) => setForm((prev) => ({ ...prev, [field.name]: event.target.value }))}
@@ -177,36 +184,51 @@ function CrudSection({
           </div>
         </form>
       ) : items.length === 0 ? (
-        <p className="mt-3 text-sm text-slate-500">{emptyLabel}</p>
+        <p className="mt-3 text-sm text-slate-600">{emptyLabel}</p>
       ) : (
         <ul className="mt-4 space-y-3">
-          {items.map((item) => (
-            <li key={String(item.id)} className="rounded-lg border border-slate-100 px-4 py-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">{renderItem(item)}</div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <button
-                    type="button"
-                    className="btn-secondary px-3 py-1 text-xs"
-                    disabled={busy}
-                    onClick={() => startEdit(item)}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-danger px-3 py-1 text-xs"
-                    disabled={busy}
-                    onClick={() => remove(item)}
-                  >
-                    Delete
-                  </button>
+          {items.map((item) => {
+            const label = itemLabel(item);
+            return (
+              <li key={String(item.id)} className="rounded-lg border border-slate-100 px-4 py-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">{renderItem(item)}</div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label={`Edit ${label}`}
+                      className="btn-secondary px-3 py-1 text-xs"
+                      disabled={busy}
+                      onClick={() => startEdit(item)}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${label}`}
+                      className="btn-danger px-3 py-1 text-xs"
+                      disabled={busy}
+                      onClick={() => setConfirmItem(item)}
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
+
+      <ConfirmModal
+        open={confirmItem !== null}
+        title={`Delete ${title.toLowerCase()} entry`}
+        message={confirmItem ? `Remove "${itemLabel(confirmItem)}"? This cannot be undone.` : ''}
+        confirmLabel="Delete"
+        busy={busy}
+        onConfirm={() => void confirmRemove()}
+        onCancel={() => setConfirmItem(null)}
+      />
     </section>
   );
 }
@@ -214,6 +236,7 @@ function CrudSection({
 const text = (value: unknown): string => (value === null || value === undefined ? '' : String(value));
 
 export default function SeekerProfile() {
+  usePageTitle('My profile');
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -223,7 +246,7 @@ export default function SeekerProfile() {
 
   const [personal, setPersonal] = useState<FormState>({});
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -246,15 +269,15 @@ export default function SeekerProfile() {
         currentTitle: details?.currentTitle ?? '',
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load profile');
+      setError(formatApiError(err, 'Failed to load profile'));
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [load]);
 
   const savePersonal = async (event: FormEvent) => {
     event.preventDefault();
@@ -265,8 +288,8 @@ export default function SeekerProfile() {
       const data = await api<{ profile: Profile }>('/profile/personal', {
         method: 'PUT',
         body: {
-          firstName: personal.firstName,
-          lastName: personal.lastName,
+          firstName: personal.firstName.trim(),
+          lastName: personal.lastName.trim(),
           phone: nil(personal.phone),
           headline: nil(personal.headline),
           summary: nil(personal.summary),
@@ -283,7 +306,7 @@ export default function SeekerProfile() {
       setProfile(data.profile);
       setNotice('Personal information saved.');
     } catch (err) {
-      setPersonalError(err instanceof Error ? err.message : 'Could not save personal information');
+      setPersonalError(formatApiError(err, 'Could not save personal information'));
     } finally {
       setSavingPersonal(false);
     }
@@ -298,9 +321,15 @@ export default function SeekerProfile() {
     );
   }
 
-  const personalFields: Array<{ name: string; label: string; type?: 'text' | 'number'; placeholder?: string }> = [
-    { name: 'firstName', label: 'First name' },
-    { name: 'lastName', label: 'Last name' },
+  const personalFields: Array<{
+    name: string;
+    label: string;
+    type?: 'text' | 'number' | 'url';
+    required?: boolean;
+    placeholder?: string;
+  }> = [
+    { name: 'firstName', label: 'First name', required: true },
+    { name: 'lastName', label: 'Last name', required: true },
     { name: 'phone', label: 'Phone', placeholder: '+234 800 000 0000' },
     { name: 'headline', label: 'Professional headline', placeholder: 'Senior Frontend Engineer' },
     { name: 'currentTitle', label: 'Current title' },
@@ -309,17 +338,22 @@ export default function SeekerProfile() {
     { name: 'country', label: 'Country' },
     { name: 'postalCode', label: 'Postal code' },
     { name: 'yearsExperience', label: 'Years of experience', type: 'number' },
-    { name: 'linkedinUrl', label: 'LinkedIn URL' },
-    { name: 'websiteUrl', label: 'Website URL' },
+    { name: 'linkedinUrl', label: 'LinkedIn URL', type: 'url', placeholder: 'https://linkedin.com/in/...' },
+    { name: 'websiteUrl', label: 'Website URL', type: 'url', placeholder: 'https://...' },
   ];
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">My profile</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Build your profile once and reuse it for every application.
-        </p>
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">My profile</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Build your profile once and reuse it for every application.
+          </p>
+        </div>
+        <Link to="/discover?tab=interests" className="btn-secondary">
+          Edit AI job preferences
+        </Link>
       </div>
 
       {notice && <div className="mb-4"><Alert variant="success">{notice}</Alert></div>}
@@ -335,6 +369,9 @@ export default function SeekerProfile() {
                 id={`personal-${field.name}`}
                 className="input"
                 type={field.type ?? 'text'}
+                required={field.required}
+                min={field.type === 'number' ? 0 : undefined}
+                max={field.type === 'number' ? 60 : undefined}
                 value={personal[field.name] ?? ''}
                 placeholder={field.placeholder}
                 onChange={(event) => setPersonal((prev) => ({ ...prev, [field.name]: event.target.value }))}
@@ -363,6 +400,7 @@ export default function SeekerProfile() {
           basePath="/profile/education"
           refresh={load}
           emptyLabel="No education entries yet."
+          itemLabel={(item) => text(item.institution) || 'education'}
           fields={[
             { name: 'institution', label: 'Institution', required: true },
             { name: 'degree', label: 'Degree' },
@@ -370,7 +408,6 @@ export default function SeekerProfile() {
             { name: 'startDate', label: 'Start date', type: 'date' },
             { name: 'endDate', label: 'End date', type: 'date' },
             { name: 'currentlyEnrolled', label: 'Status', type: 'select', options: [
-              { value: '', label: 'Not specified' },
               { value: 'true', label: 'Currently enrolled' },
               { value: 'false', label: 'Completed' },
             ] },
@@ -401,10 +438,10 @@ export default function SeekerProfile() {
             <div>
               <p className="text-sm font-semibold text-slate-900">{text(item.institution)}</p>
               <p className="text-sm text-slate-600">
-                {[text(item.degree), text(item.field_of_study)].filter(Boolean).join(' - ')}
+                {[text(item.degree), text(item.field_of_study)].filter(Boolean).join(' · ')}
               </p>
-              <p className="mt-0.5 text-xs text-slate-500">
-                {[text(item.start_date), text(item.end_date)].filter(Boolean).join(' - ') || 'Dates not set'}
+              <p className="mt-0.5 text-xs text-slate-600">
+                {[text(item.start_date), text(item.end_date)].filter(Boolean).join(' – ') || 'Dates not set'}
                 {item.currently_enrolled ? ' (currently enrolled)' : ''}
               </p>
             </div>
@@ -417,6 +454,7 @@ export default function SeekerProfile() {
           basePath="/profile/experience"
           refresh={load}
           emptyLabel="No work experience entries yet."
+          itemLabel={(item) => text(item.title) || 'experience'}
           fields={[
             { name: 'title', label: 'Job title', required: true },
             { name: 'company', label: 'Company' },
@@ -424,7 +462,6 @@ export default function SeekerProfile() {
             { name: 'startDate', label: 'Start date', type: 'date' },
             { name: 'endDate', label: 'End date', type: 'date' },
             { name: 'currentlyEmployed', label: 'Status', type: 'select', options: [
-              { value: '', label: 'Not specified' },
               { value: 'true', label: 'Currently employed' },
               { value: 'false', label: 'Past role' },
             ] },
@@ -455,14 +492,14 @@ export default function SeekerProfile() {
             <div>
               <p className="text-sm font-semibold text-slate-900">{text(item.title)}</p>
               <p className="text-sm text-slate-600">
-                {[text(item.company), text(item.location)].filter(Boolean).join(' - ')}
+                {[text(item.company), text(item.location)].filter(Boolean).join(' · ')}
               </p>
-              <p className="mt-0.5 text-xs text-slate-500">
-                {[text(item.start_date), text(item.end_date)].filter(Boolean).join(' - ') || 'Dates not set'}
+              <p className="mt-0.5 text-xs text-slate-600">
+                {[text(item.start_date), text(item.end_date)].filter(Boolean).join(' – ') || 'Dates not set'}
                 {item.currently_employed ? ' (current)' : ''}
               </p>
               {Array.isArray(item.achievements) && item.achievements.length > 0 && (
-                <ul className="mt-1 list-disc pl-5 text-xs text-slate-500">
+                <ul className="mt-1 list-disc pl-5 text-xs text-slate-600">
                   {item.achievements.slice(0, 3).map((line, index) => (
                     <li key={index}>{text(line)}</li>
                   ))}
@@ -478,10 +515,10 @@ export default function SeekerProfile() {
           basePath="/profile/skills"
           refresh={load}
           emptyLabel="No skills added yet."
+          itemLabel={(item) => text(item.name) || 'skill'}
           fields={[
             { name: 'name', label: 'Skill', required: true },
             { name: 'level', label: 'Level', type: 'select', options: [
-              { value: '', label: 'Not specified' },
               { value: 'beginner', label: 'Beginner' },
               { value: 'intermediate', label: 'Intermediate' },
               { value: 'advanced', label: 'Advanced' },
@@ -506,11 +543,11 @@ export default function SeekerProfile() {
             context: nil(form.context),
           })}
           renderItem={(item) => (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-slate-900">{text(item.name)}</span>
-              {item.level ? <span className="badge bg-slate-100 text-slate-600">{text(item.level)}</span> : null}
+              {item.level ? <span className="badge bg-slate-100 text-slate-700">{text(item.level)}</span> : null}
               {item.years_experience != null && (
-                <span className="text-xs text-slate-500">{text(item.years_experience)} yrs</span>
+                <span className="text-xs text-slate-600">{text(item.years_experience)} yrs</span>
               )}
             </div>
           )}
@@ -522,13 +559,14 @@ export default function SeekerProfile() {
           basePath="/profile/certifications"
           refresh={load}
           emptyLabel="No certifications added yet."
+          itemLabel={(item) => text(item.name) || 'certification'}
           fields={[
             { name: 'name', label: 'Certification', required: true },
             { name: 'issuingOrganization', label: 'Issuing organization' },
             { name: 'issueDate', label: 'Issue date', type: 'date' },
             { name: 'expirationDate', label: 'Expiration date', type: 'date' },
             { name: 'credentialId', label: 'Credential ID' },
-            { name: 'credentialUrl', label: 'Credential URL' },
+            { name: 'credentialUrl', label: 'Credential URL', type: 'url', placeholder: 'https://...' },
           ]}
           toForm={(item) => ({
             name: text(item.name),
@@ -550,7 +588,7 @@ export default function SeekerProfile() {
             <div>
               <p className="text-sm font-semibold text-slate-900">{text(item.name)}</p>
               <p className="text-sm text-slate-600">
-                {[text(item.issuing_organization), text(item.issue_date)].filter(Boolean).join(' - ')}
+                {[text(item.issuing_organization), text(item.issue_date)].filter(Boolean).join(' · ')}
               </p>
             </div>
           )}
@@ -562,11 +600,12 @@ export default function SeekerProfile() {
           basePath="/profile/referees"
           refresh={load}
           emptyLabel="No referees added yet."
+          itemLabel={(item) => text(item.name) || 'referee'}
           fields={[
             { name: 'name', label: 'Name', required: true },
             { name: 'title', label: 'Job title' },
             { name: 'company', label: 'Company' },
-            { name: 'email', label: 'Email' },
+            { name: 'email', label: 'Email', type: 'email' },
             { name: 'phone', label: 'Phone' },
             { name: 'relationship', label: 'Relationship' },
           ]}
@@ -590,19 +629,21 @@ export default function SeekerProfile() {
             <div>
               <p className="text-sm font-semibold text-slate-900">{text(item.name)}</p>
               <p className="text-sm text-slate-600">
-                {[text(item.title), text(item.company)].filter(Boolean).join(' - ')}
+                {[text(item.title), text(item.company)].filter(Boolean).join(' · ')}
               </p>
-              <p className="mt-0.5 text-xs text-slate-500">
-                {[text(item.email), text(item.phone)].filter(Boolean).join(' - ')}
+              <p className="mt-0.5 text-xs text-slate-600">
+                {[text(item.email), text(item.phone)].filter(Boolean).join(' · ')}
               </p>
             </div>
           )}
         />
+
+        <ChangePasswordCard />
       </div>
 
-      <p className="mt-6 text-xs text-slate-500">
+      <p className="mt-6 text-xs text-slate-600">
         Want a tailored CV or cover letter?{' '}
-        <Link to="/jobs" className="text-brand-600">Open a job</Link> and use the AI tools on the apply panel.
+        <Link to="/jobs" className="font-medium text-brand-600">Open a job</Link> and use the AI tools on the apply panel.
       </p>
     </div>
   );

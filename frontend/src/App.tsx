@@ -1,25 +1,27 @@
 import { Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
+import Billing from './pages/Billing';
 import Home from './pages/Home';
-import Jobs from './pages/jobs/Jobs';
-import JobDetail from './pages/jobs/JobDetail';
-import CompanyProfile from './pages/companies/CompanyProfile';
+import NotFound from './pages/NotFound';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
-import NotFound from './pages/NotFound';
-import SeekerDashboard from './pages/seeker/Dashboard';
-import SeekerProfile from './pages/seeker/Profile';
-import SeekerDocuments from './pages/seeker/Documents';
-import SeekerApplications from './pages/seeker/Applications';
-import SeekerApplicationDetail from './pages/seeker/ApplicationDetail';
-import SavedJobs from './pages/seeker/SavedJobs';
-import EmployerDashboard from './pages/employer/Dashboard';
-import EmployerCompany from './pages/employer/Company';
-import EmployerJobs from './pages/employer/Jobs';
-import EmployerJobEditor from './pages/employer/JobEditor';
-import EmployerApplicants from './pages/employer/Applicants';
+import CompanyProfile from './pages/companies/CompanyProfile';
 import EmployerApplicantDetail from './pages/employer/ApplicantDetail';
+import EmployerApplicants from './pages/employer/Applicants';
+import EmployerCompany from './pages/employer/Company';
+import EmployerDashboard from './pages/employer/Dashboard';
+import EmployerJobEditor from './pages/employer/JobEditor';
+import EmployerJobs from './pages/employer/Jobs';
+import JobDetail from './pages/jobs/JobDetail';
+import Jobs from './pages/jobs/Jobs';
+import SeekerApplicationDetail from './pages/seeker/ApplicationDetail';
+import SeekerApplications from './pages/seeker/Applications';
+import SeekerDashboard from './pages/seeker/Dashboard';
+import DiscoverJobs from './pages/seeker/DiscoverJobs';
+import SeekerDocuments from './pages/seeker/Documents';
+import SeekerProfile from './pages/seeker/Profile';
+import SavedJobs from './pages/seeker/SavedJobs';
 
 export default function App() {
   return (
@@ -29,10 +31,12 @@ export default function App() {
         <Route path="jobs" element={<Jobs />} />
         <Route path="jobs/:id" element={<JobDetail />} />
         <Route path="companies/:slug" element={<CompanyProfile />} />
+        <Route path="billing" element={<Billing />} />
         <Route path="login" element={<Login />} />
         <Route path="register" element={<Register />} />
 
         <Route path="dashboard" element={<ProtectedRoute role="job_seeker"><SeekerDashboard /></ProtectedRoute>} />
+        <Route path="discover" element={<ProtectedRoute role="job_seeker"><DiscoverJobs /></ProtectedRoute>} />
         <Route path="profile" element={<ProtectedRoute role="job_seeker"><SeekerProfile /></ProtectedRoute>} />
         <Route path="documents" element={<ProtectedRoute role="job_seeker"><SeekerDocuments /></ProtectedRoute>} />
         <Route path="applications" element={<ProtectedRoute role="job_seeker"><SeekerApplications /></ProtectedRoute>} />

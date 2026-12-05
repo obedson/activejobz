@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, getToken, setToken } from './api';
+import { api, getToken, onUnauthorized, setToken } from './api';
 import type { AuthUser, Role } from './types';
 
 export interface RegisterInput {
@@ -19,6 +19,7 @@ interface AuthContextValue {
   register: (input: RegisterInput) => Promise<AuthUser>;
   logout: () => void;
   refresh: () => Promise<void>;
+  updateSessionToken: (token: string) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -37,6 +38,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(loadStoredUser);
   const [loading, setLoading] = useState<boolean>(() => Boolean(getToken()));
 
+  const clearSession = useCallback(() => {
+    setToken(null);
+    localStorage.removeItem(USER_KEY);
+    setUser(null);
+  }, []);
+
+  useEffect(() => {
+    onUnauthorized(clearSession);
+    return () => onUnauthorized(null);
+  }, [clearSession]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -52,9 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(USER_KEY, JSON.stringify(data.user));
       } catch {
         if (cancelled) return;
-        setToken(null);
-        localStorage.removeItem(USER_KEY);
-        setUser(null);
+        clearSession();
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -64,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [clearSession]);
 
   const login = useCallback(async (email: string, password: string) => {
     const data = await api<{ user: AuthUser; token: string }>('/auth/login', {
@@ -89,10 +99,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
-    setToken(null);
-    localStorage.removeItem(USER_KEY);
-    setUser(null);
-  }, []);
+    if (getToken()) {
+      void api('/auth/logout', { method: 'POST' }).catch(() => {
+        // Best-effort server token revocation.
+      });
+    }
+    clearSession();
+  }, [clearSession]);
 
   const refresh = useCallback(async () => {
     const data = await api<{ user: AuthUser }>('/auth/me');
@@ -100,9 +113,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(USER_KEY, JSON.stringify(data.user));
   }, []);
 
+  const updateSessionToken = useCallback((token: string) => {
+    setToken(token);
+  }, []);
+
   const value = useMemo(
-    () => ({ user, loading, login, register, logout, refresh }),
-    [user, loading, login, register, logout, refresh],
+    () => ({ user, loading, login, register, logout, refresh, updateSessionToken }),
+    [user, loading, login, register, logout, refresh, updateSessionToken],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

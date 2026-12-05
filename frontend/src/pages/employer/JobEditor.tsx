@@ -1,10 +1,11 @@
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, ApiError } from '../../lib/api';
-import type { EmploymentType, JobStatus, WorkMode } from '../../lib/types';
 import Alert from '../../components/Alert';
-import Spinner from '../../components/Spinner';
 import ErrorState from '../../components/ErrorState';
+import Spinner from '../../components/Spinner';
+import { ApiError, api, formatApiError } from '../../lib/api';
+import { usePageTitle } from '../../lib/useTitle';
+import type { EmploymentType, JobStatus, WorkMode } from '../../lib/types';
 
 interface EmployerJob {
   id: number;
@@ -42,13 +43,23 @@ const MODE_OPTIONS: Array<{ value: WorkMode; label: string }> = [
   { value: 'onsite', label: 'On site' },
 ];
 
+function formatDatetimeLocal(raw: string | null | undefined): string {
+  if (!raw) return '';
+  return raw.slice(0, 16).replace(' ', 'T');
+}
+
 export default function EmployerJobEditor() {
   const { id } = useParams<{ id: string }>();
   const editing = Boolean(id);
+  const numericId = Number(id);
+  const validEditId = !editing || (Number.isInteger(numericId) && numericId > 0);
   const navigate = useNavigate();
 
-  const [loading, setLoading] = useState(editing);
-  const [notFound, setNotFound] = useState(false);
+  usePageTitle(editing ? 'Edit job listing' : 'New job listing');
+
+  const [loading, setLoading] = useState(editing && validEditId);
+  const [notFound, setNotFound] = useState(!validEditId);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
@@ -64,53 +75,51 @@ export default function EmployerJobEditor() {
     salaryMin: '',
     salaryMax: '',
     salaryCurrency: 'NGN',
-    status: 'draft' as 'draft' | 'published',
+    status: 'draft' as JobStatus,
     expiresAt: '',
   });
-  const intent = useRef<'draft' | 'published'>('draft');
+  const intent = useRef<JobStatus>('draft');
+
+  const load = useCallback(async () => {
+    if (!editing || !validEditId) return;
+    setLoading(true);
+    setNotFound(false);
+    setLoadError(null);
+    try {
+      const data = await api<JobResponse>(`/employer/jobs/${numericId}`);
+      const job = data.job;
+      setForm({
+        title: job.title,
+        description: job.description,
+        requirements: job.requirements ?? '',
+        responsibilities: job.responsibilities ?? '',
+        employmentType: job.employment_type ?? '',
+        workMode: job.work_mode ?? '',
+        location: job.location ?? '',
+        city: job.city ?? '',
+        country: job.country ?? '',
+        salaryMin: job.salary_min != null ? String(job.salary_min) : '',
+        salaryMax: job.salary_max != null ? String(job.salary_max) : '',
+        salaryCurrency: job.salary_currency || 'NGN',
+        status: job.status,
+        expiresAt: formatDatetimeLocal(job.expires_at),
+      });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) setNotFound(true);
+      else setLoadError(formatApiError(err, 'Failed to load job'));
+    } finally {
+      setLoading(false);
+    }
+  }, [editing, validEditId, numericId]);
 
   useEffect(() => {
-    if (!editing) return;
-    let cancelled = false;
-    async function load(): Promise<void> {
-      setLoading(true);
-      setNotFound(false);
-      try {
-        const data = await api<JobResponse>(`/employer/jobs/${id}`);
-        if (cancelled) return;
-        const job = data.job;
-        setForm({
-          title: job.title,
-          description: job.description,
-          requirements: job.requirements ?? '',
-          responsibilities: job.responsibilities ?? '',
-          employmentType: job.employment_type ?? '',
-          workMode: job.work_mode ?? '',
-          location: job.location ?? '',
-          city: job.city ?? '',
-          country: job.country ?? '',
-          salaryMin: job.salary_min != null ? String(job.salary_min) : '',
-          salaryMax: job.salary_max != null ? String(job.salary_max) : '',
-          salaryCurrency: job.salary_currency || 'NGN',
-          status: job.status === 'published' ? 'published' : 'draft',
-          expiresAt: job.expires_at ? job.expires_at.slice(0, 16) : '',
-        });
-      } catch (err) {
-        if (cancelled) return;
-        if (err instanceof ApiError && err.status === 404) setNotFound(true);
-        else setError(err instanceof Error ? err.message : 'Failed to load job');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
     void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [editing, id]);
+  }, [load]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    setError(null);
+
     if (form.title.trim().length < 3) {
       setError('Job title must be at least 3 characters');
       return;
@@ -119,9 +128,20 @@ export default function EmployerJobEditor() {
       setError('Description must be at least 10 characters');
       return;
     }
+    const minSal = form.salaryMin ? Number(form.salaryMin) : null;
+    const maxSal = form.salaryMax ? Number(form.salaryMax) : null;
+    if (minSal != null && maxSal != null && maxSal < minSal) {
+      setError('Maximum salary must be greater than or equal to minimum salary');
+      return;
+    }
+    if (form.salaryCurrency.trim().length !== 3) {
+      setError('Currency must be a 3-letter ISO code (e.g. NGN, USD)');
+      return;
+    }
+
     setSaving(true);
-    setError(null);
     try {
+      const chosenStatus = intent.current;
       const payload = {
         title: form.title.trim(),
         description: form.description,
@@ -132,20 +152,20 @@ export default function EmployerJobEditor() {
         location: form.location || null,
         city: form.city || null,
         country: form.country || null,
-        salaryMin: form.salaryMin ? Number(form.salaryMin) : null,
-        salaryMax: form.salaryMax ? Number(form.salaryMax) : null,
-        salaryCurrency: form.salaryCurrency,
-        status: intent.current,
+        salaryMin: minSal,
+        salaryMax: maxSal,
+        salaryCurrency: form.salaryCurrency.trim().toUpperCase(),
+        status: editing ? chosenStatus : chosenStatus === 'published' ? 'published' : 'draft',
         expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : null,
       };
       if (editing) {
-        await api(`/employer/jobs/${id}`, { method: 'PATCH', body: payload });
+        await api(`/employer/jobs/${numericId}`, { method: 'PATCH', body: payload });
       } else {
         await api('/employer/jobs', { method: 'POST', body: payload });
       }
       navigate('/employer/jobs');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save job');
+      setError(formatApiError(err, 'Could not save job'));
     } finally {
       setSaving(false);
     }
@@ -162,6 +182,13 @@ export default function EmployerJobEditor() {
       </div>
     );
   }
+  if (loadError) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16">
+        <ErrorState message={loadError} onRetry={() => void load()} />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
@@ -170,8 +197,8 @@ export default function EmployerJobEditor() {
       </Link>
       <div className="mt-4 mb-6">
         <h1 className="text-2xl font-bold text-slate-900">{editing ? 'Edit job listing' : 'New job listing'}</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {editing ? 'Update the details of this listing.' : 'Fill in the role details. You can save a draft and publish later.'}
+        <p className="mt-1 text-sm text-slate-600">
+          {editing ? 'Update the details or lifecycle status of this listing.' : 'Fill in the role details. You can save a draft and publish later.'}
         </p>
       </div>
 
@@ -185,6 +212,7 @@ export default function EmployerJobEditor() {
               id="title"
               className="input"
               required
+              minLength={3}
               value={form.title}
               onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))}
             />
@@ -272,7 +300,9 @@ export default function EmployerJobEditor() {
             <input
               id="salaryCurrency"
               className="input"
+              minLength={3}
               maxLength={3}
+              required
               value={form.salaryCurrency}
               onChange={(event) => setForm((prev) => ({ ...prev, salaryCurrency: event.target.value.toUpperCase() }))}
             />
@@ -283,10 +313,12 @@ export default function EmployerJobEditor() {
               id="status"
               className="input"
               value={form.status}
-              onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value as 'draft' | 'published' }))}
+              onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value as JobStatus }))}
             >
               <option value="draft">Draft</option>
               <option value="published">Published</option>
+              {editing && <option value="closed">Closed</option>}
+              {editing && <option value="archived">Archived</option>}
             </select>
           </div>
           <div>
@@ -305,6 +337,7 @@ export default function EmployerJobEditor() {
               id="description"
               className="input min-h-32"
               required
+              minLength={10}
               value={form.description}
               onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
             />
@@ -338,14 +371,16 @@ export default function EmployerJobEditor() {
           >
             {saving ? 'Saving...' : 'Save'}
           </button>
-          <button
-            type="submit"
-            className="btn-secondary"
-            disabled={saving}
-            onClick={() => { intent.current = 'published'; }}
-          >
-            {saving ? 'Saving...' : 'Publish'}
-          </button>
+          {form.status !== 'published' && (
+            <button
+              type="submit"
+              className="btn-secondary"
+              disabled={saving}
+              onClick={() => { intent.current = 'published'; }}
+            >
+              {saving ? 'Saving...' : 'Publish'}
+            </button>
+          )}
           <Link to="/employer/jobs" className="btn-secondary">Cancel</Link>
         </div>
       </form>

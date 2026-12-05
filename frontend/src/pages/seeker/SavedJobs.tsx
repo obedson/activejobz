@@ -1,39 +1,41 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, ApiError } from '../../lib/api';
-import type { JobSummary } from '../../lib/types';
-import JobCard from '../../components/JobCard';
-import Spinner from '../../components/Spinner';
-import ErrorState from '../../components/ErrorState';
 import EmptyState from '../../components/EmptyState';
+import ErrorState from '../../components/ErrorState';
+import JobCard from '../../components/JobCard';
 import PageHeader from '../../components/PageHeader';
+import Spinner from '../../components/Spinner';
+import { ApiError, api, formatApiError } from '../../lib/api';
+import { usePageTitle } from '../../lib/useTitle';
+import type { JobSummary } from '../../lib/types';
 
 interface SavedResponse {
   jobs: JobSummary[];
 }
 
 export default function SavedJobs() {
+  usePageTitle('Saved jobs');
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<number | null>(null);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const data = await api<SavedResponse>('/saved-jobs');
       setJobs(data.jobs);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load saved jobs');
+      setError(formatApiError(err, 'Failed to load saved jobs'));
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [load]);
 
   const remove = async (jobId: number) => {
     setRemovingId(jobId);
@@ -42,7 +44,7 @@ export default function SavedJobs() {
       setJobs((previous) => previous.filter((job) => job.id !== jobId));
     } catch (err) {
       if (!(err instanceof ApiError && err.status === 401)) {
-        setError(err instanceof Error ? err.message : 'Could not remove job');
+        setError(formatApiError(err, 'Could not remove job'));
       }
     } finally {
       setRemovingId(null);
@@ -79,7 +81,7 @@ export default function SavedJobs() {
                     type="button"
                     className="btn-secondary px-3 py-1.5 text-xs"
                     disabled={removingId === job.id}
-                    onClick={() => remove(job.id)}
+                    onClick={() => void remove(job.id)}
                   >
                     {removingId === job.id ? 'Removing...' : 'Remove'}
                   </button>

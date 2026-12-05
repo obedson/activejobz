@@ -14,7 +14,9 @@ export default function ProtectedRoute({ role, children }: ProtectedRouteProps) 
   const location = useLocation();
 
   if (loading) return <Spinner full />;
-  if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  if (!user) {
+    return <Navigate to="/login" state={{ from: `${location.pathname}${location.search}` }} replace />;
+  }
   if (role && user.role !== role) {
     return <Navigate to={user.role === 'employer' ? '/employer' : '/dashboard'} replace />;
   }
