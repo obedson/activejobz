@@ -1,13 +1,16 @@
 import { createApp } from './app.js';
-import { closePool, checkConnection } from './config/db.js';
+import { checkConnection, closePool } from './config/db.js';
 import { env } from './config/env.js';
+import { applyMigrations } from './db/migrate.js';
 
 async function main(): Promise<void> {
   try {
     await checkConnection();
     console.log('[db] MySQL connection established');
+    await applyMigrations();
+    console.log('[db] Additive migrations verified');
   } catch (error) {
-    console.error('[db] Could not connect to MySQL. Check DB_* environment variables.');
+    console.error('[db] Startup database error. Check DB_* environment variables.');
     console.error(error);
     process.exit(1);
   }
