@@ -98,14 +98,14 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   return data as T;
 }
 
-export async function downloadApiFile(path: string, filename: string): Promise<void> {
+export async function fetchApiBlob(path: string, errorPrefix = 'Download failed'): Promise<Blob> {
   const headers: Record<string, string> = {};
   if (authToken) headers.Authorization = `Bearer ${authToken}`;
 
   const response = await fetch(`${BASE_URL}${path}`, { headers });
   if (!response.ok) {
     const text = await response.text();
-    let msg = `Download failed (${response.status})`;
+    let msg = `${errorPrefix} (${response.status})`;
     try {
       const parsed = JSON.parse(text) as { error?: { message?: string } };
       if (parsed.error?.message) msg = parsed.error.message;
@@ -115,7 +115,11 @@ export async function downloadApiFile(path: string, filename: string): Promise<v
     throw new ApiError(response.status, msg);
   }
 
-  const blob = await response.blob();
+  return response.blob();
+}
+
+export async function downloadApiFile(path: string, filename: string): Promise<void> {
+  const blob = await fetchApiBlob(path);
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;

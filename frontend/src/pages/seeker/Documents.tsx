@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Alert from '../../components/Alert';
 import ConfirmModal from '../../components/ConfirmModal';
+import DocumentPreviewModal from '../../components/DocumentPreviewModal';
 import EmptyState from '../../components/EmptyState';
 import ErrorState from '../../components/ErrorState';
 import Icon from '../../components/Icon';
@@ -39,6 +40,7 @@ export default function SeekerDocuments() {
   const [uploading, setUploading] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [confirmDoc, setConfirmDoc] = useState<DocumentItem | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<DocumentItem | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -228,6 +230,14 @@ export default function SeekerDocuments() {
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
+                          aria-label={`Preview ${document.file_name}`}
+                          className="btn-secondary px-3 py-1.5 text-xs"
+                          onClick={() => setPreviewDoc(document)}
+                        >
+                          Preview
+                        </button>
+                        <button
+                          type="button"
                           aria-label={`Download ${document.file_name}`}
                           className="btn-secondary px-3 py-1.5 text-xs"
                           onClick={() => void download(document)}
@@ -271,6 +281,8 @@ export default function SeekerDocuments() {
           </p>
         </div>
       </div>
+
+      <DocumentPreviewModal document={previewDoc} onClose={() => setPreviewDoc(null)} />
 
       <ConfirmModal
         open={confirmDoc !== null}
