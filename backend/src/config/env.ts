@@ -38,6 +38,16 @@ const clientOrigins = clientUrlRaw
   .map((origin) => origin.trim())
   .filter(Boolean);
 
+const storageDriver = read('STORAGE_DRIVER', 'local');
+if (storageDriver !== 'local' && storageDriver !== 'supabase') {
+  throw new Error(`STORAGE_DRIVER must be "local" or "supabase", received "${storageDriver}"`);
+}
+const supabaseUrl = read('SUPABASE_URL', '');
+const supabaseServiceRoleKey = read('SUPABASE_SERVICE_ROLE_KEY', '');
+if (storageDriver === 'supabase' && (!supabaseUrl || !supabaseServiceRoleKey)) {
+  throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required when STORAGE_DRIVER=supabase');
+}
+
 export const env = {
   port: readInt('PORT', 5000),
   nodeEnv,
@@ -66,12 +76,11 @@ export const env = {
     maxMb: readInt('MAX_UPLOAD_MB', 10),
   },
 
-  s3: {
-    endpoint: read('S3_ENDPOINT', ''),
-    region: read('S3_REGION', ''),
-    bucket: read('S3_BUCKET', ''),
-    accessKeyId: read('S3_ACCESS_KEY_ID', ''),
-    secretAccessKey: read('S3_SECRET_ACCESS_KEY', ''),
+  storage: {
+    driver: storageDriver,
+    url: supabaseUrl,
+    serviceRoleKey: supabaseServiceRoleKey,
+    bucket: read('SUPABASE_STORAGE_BUCKET', 'documents'),
   },
 
   llm: {

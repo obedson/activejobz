@@ -2,13 +2,13 @@ import type mysql from 'mysql2/promise';
 import { execute, query, transaction } from '../../config/db.js';
 import type { AuthUser } from '../../middleware/auth.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { deleteStoredFile } from '../../utils/storage.js';
+import { deleteObject } from '../../utils/storage.js';
 
 export interface UploadedFile {
   originalname: string;
   size: number;
   mimetype: string;
-  filename: string;
+  key: string;
 }
 
 type Row = Record<string, unknown>;
@@ -52,7 +52,7 @@ export async function getDocumentForActor(actor: AuthUser, id: number): Promise<
 export async function createDocument(userId: number, file: UploadedFile, kind: string): Promise<Row> {
   const result = await execute(
     'INSERT INTO documents (user_id, kind, file_name, file_path, file_size, mime_type) VALUES (?, ?, ?, ?, ?, ?)',
-    [userId, kind, file.originalname, file.filename, file.size, file.mimetype],
+    [userId, kind, file.originalname, file.key, file.size, file.mimetype],
   );
   return getDocument(userId, Number(result.insertId));
 }
@@ -80,7 +80,7 @@ export async function deleteDocument(userId: number, id: number): Promise<void> 
     );
   });
   if (typeof document.file_path === 'string') {
-    deleteStoredFile(document.file_path);
+    await deleteObject(document.file_path);
   }
 }
 

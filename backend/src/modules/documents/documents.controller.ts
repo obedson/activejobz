@@ -1,11 +1,11 @@
-import fs from 'node:fs';
+import path from 'node:path';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { verifyFileMagicBytes } from '../../middleware/upload.js';
 import { validate } from '../../middleware/validate.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
-import { readStoredFile } from '../../utils/storage.js';
+import { deleteObject, getObject, putObject } from '../../utils/storage.js';
 import { idParamSchema } from '../profile/profile.schemas.js';
 import type { UploadedFile } from './documents.service.js';
 import {
@@ -35,21 +35,30 @@ export const upload = asyncHandler(async (req: Request, res: Response) => {
   if (!req.file) {
     throw ApiError.badRequest('A file is required');
   }
-  const uploadedPath = req.file.path;
+  const { kind } = uploadSchema.parse(req.body);
+  let key: string | null = null;
   try {
-    const { kind } = uploadSchema.parse(req.body);
-    if (!verifyFileMagicBytes(uploadedPath, req.file.mimetype)) {
+    if (!verifyFileMagicBytes(req.file.buffer, req.file.mimetype)) {
       throw ApiError.badRequest('File content does not match the declared file type');
     }
-    const document = await createDocument(owner(req), req.file as UploadedFile, kind);
+    const extension = path.extname(req.file.originalname).toLowerCase();
+    key = await putObject(req.file.buffer, req.file.mimetype, extension, owner(req));
+    const document = await createDocument(
+      owner(req),
+      {
+        originalname: req.file.originalname,
+        size: req.file.size,
+        mimetype: req.file.mimetype,
+        key,
+      },
+      kind,
+    );
     res.status(201).json({ document });
   } catch (error) {
-    if (uploadedPath && fs.existsSync(uploadedPath)) {
-      try {
-        fs.unlinkSync(uploadedPath);
-      } catch {
+    if (key) {
+      await deleteObject(key).catch(() => {
         // Ignore cleanup failure when rejecting an invalid upload.
-      }
+      });
     }
     throw error;
   }
@@ -57,7 +66,7 @@ export const upload = asyncHandler(async (req: Request, res: Response) => {
 
 export const download = asyncHandler(async (req: Request, res: Response) => {
   const document = await getDocumentForActor(req.user!, Number(req.params.id));
-  const buffer = readStoredFile(String(document.file_path));
+  const buffer = await getObject(String(document.file_path));
   res.setHeader('Content-Type', String(document.mime_type));
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader(

@@ -4,11 +4,10 @@ import { ApiError } from '../../utils/ApiError.js';
 import { generateJson, generateTextWithRetry, isLlmConfigured } from '../../utils/llm.js';
 import { computeMatch, type MatchProfile } from '../../utils/match.js';
 import { buildCoverLetterPdf, buildCvPdf, type CvDocumentData } from '../../utils/pdf.js';
-import { deleteStoredFile, writeGeneratedFile } from '../../utils/storage.js';
+import { deleteObject, getObject, writeGeneratedFile } from '../../utils/storage.js';
 import { getPublicJob } from '../jobs/jobs.service.js';
 import { getFullProfile, type SeekerProfile } from '../profile/profile.service.js';
 import { getPrimaryCv, listByKind } from '../documents/documents.service.js';
-import { readStoredFile } from '../../utils/storage.js';
 import { extractDocumentText } from '../../utils/documentText.js';
 
 export const coverLetterSchema = z.object({
@@ -83,7 +82,7 @@ async function getCertificateContext(userId: number): Promise<string> {
     const parts: string[] = [];
     for (const doc of docs.slice(0, 5)) {
       try {
-        const buffer = readStoredFile(String(doc.file_path));
+        const buffer = await getObject(String(doc.file_path));
         const { text } = await extractDocumentText(buffer, String(doc.mime_type));
         if (text) parts.push(text);
       } catch {
@@ -102,7 +101,7 @@ async function getPrimaryCvContext(userId: number): Promise<string> {
   try {
     const cv = await getPrimaryCv(userId);
     if (!cv) return '';
-    const buffer = readStoredFile(String(cv.file_path));
+    const buffer = await getObject(String(cv.file_path));
     const { text, truncated } = await extractDocumentText(buffer, String(cv.mime_type));
     if (!text) return '';
     const notice = truncated ? '\n[CV text truncated to the first 20,000 characters]' : '';
@@ -131,11 +130,11 @@ async function recordGeneratedDocument(
   originalName: string,
   buffer: Buffer,
 ): Promise<Row> {
-  const fileName = writeGeneratedFile(buffer, '.pdf');
+  const key = await writeGeneratedFile(buffer, '.pdf', userId);
   try {
     const result = await execute(
       'INSERT INTO documents (user_id, kind, file_name, file_path, file_size, mime_type) VALUES (?, ?, ?, ?, ?, ?)',
-      [userId, kind, originalName, fileName, buffer.length, 'application/pdf'],
+      [userId, kind, originalName, key, buffer.length, 'application/pdf'],
     );
     return {
       id: Number(result.insertId),
@@ -145,7 +144,7 @@ async function recordGeneratedDocument(
       mimeType: 'application/pdf',
     };
   } catch (error) {
-    deleteStoredFile(fileName);
+    await deleteObject(key).catch(() => {});
     throw error;
   }
 }
