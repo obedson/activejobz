@@ -8,12 +8,17 @@ export interface VerifiedCredential {
   source: string;
   verificationStatus: 'verified' | 'unverified';
   skills: string[];
+  evidence: CredentialEvidence;
 }
+
+export type CredentialEvidence = 'structured' | 'issuer-statement' | 'weak';
 
 const ALLOWED_HOSTS = new Set([
   'credly.com',
   'www.credly.com',
   'api.credly.com',
+  'youracclaim.com',
+  'www.youracclaim.com',
   'coursera.org',
   'www.coursera.org',
   'udemy.com',
@@ -22,15 +27,24 @@ const ALLOWED_HOSTS = new Set([
   'www.linkedin.com',
   'learn.microsoft.com',
   'aws.amazon.com',
-  'www.credly.com',
   'accredible.com',
   'www.accredible.com',
   'certification.smartrecruiters.com',
-  'www.linkedin.com',
   'verify.skillsbase.com',
 ]);
 
 const FETCH_TIMEOUT_MS = 12_000;
+
+/**
+ * Phrasing an issuer uses when a page describes one specific credential.
+ * Platform homepages and "404 falls back to marketing" pages do not match,
+ * which is what keeps a fabricated link from being reported as verified.
+ */
+const CREDENTIAL_STATEMENT = /(\bcertificate\b|was issued by|this certificate verifies|certificate of (?:completion|achievement))/i;
+
+export function containsCredentialStatement(value: string): boolean {
+  return CREDENTIAL_STATEMENT.test(value);
+}
 
 export function isAllowedCredentialUrl(raw: string): boolean {
   try {
@@ -107,7 +121,7 @@ function normalizeDate(value: string): string | null {
 }
 
 function sourceFromHost(hostname: string): string {
-  if (hostname.includes('credly')) return 'credly';
+  if (hostname.includes('credly') || hostname.includes('youracclaim')) return 'credly';
   if (hostname.includes('coursera')) return 'coursera';
   if (hostname.includes('udemy')) return 'udemy';
   if (hostname.includes('linkedin')) return 'linkedin';
@@ -123,6 +137,7 @@ export function parseCredentialFromHtml(html: string, url: string): VerifiedCred
   let issueDate: string | null = null;
   let expirationDate: string | null = null;
   let credentialId: string | null = null;
+  let jsonLdMatched = false;
 
   for (const block of blocks) {
     const types = [block['@type'], block.type];
@@ -131,6 +146,7 @@ export function parseCredentialFromHtml(html: string, url: string): VerifiedCred
     );
     if (!typeMatches && !name) continue;
 
+    jsonLdMatched = true;
     name = name || pick(block.name || block.headline);
     const issuerNode = block.issuer ?? block.provider ?? block.author;
     if (issuerNode && typeof issuerNode === 'object') {
@@ -148,6 +164,19 @@ export function parseCredentialFromHtml(html: string, url: string): VerifiedCred
   const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   if (!name && titleTag?.[1]) name = decodeHtml(titleTag[1]).split('|')[0].trim();
 
+  const statementText = [
+    titleTag?.[1] ?? '',
+    extractMeta(html, ['og:title', 'twitter:title']),
+    extractMeta(html, ['og:description', 'description']),
+  ].join(' ');
+  const hasStatement = containsCredentialStatement(statementText);
+  const evidence: CredentialEvidence =
+    jsonLdMatched || credentialId || issueDate || expirationDate
+      ? 'structured'
+      : hasStatement
+        ? 'issuer-statement'
+        : 'weak';
+
   const hostname = new URL(url).hostname.toLowerCase();
   return {
     name: name || 'Verified credential',
@@ -159,11 +188,12 @@ export function parseCredentialFromHtml(html: string, url: string): VerifiedCred
     source: sourceFromHost(hostname),
     verificationStatus: 'verified',
     skills: [],
+    evidence,
   };
 }
 
 async function fetchCredlyCredential(url: string): Promise<VerifiedCredential | null> {
-  const match = url.match(/credly\.com\/badges\/([A-Za-z0-9]+)/i);
+  const match = url.match(/credly\.com\/badges\/([A-Za-z0-9-]+)/i);
   if (!match) return null;
   const apiUrl = `https://api.credly.com/v1/badges/${match[1]}`;
   const response = await fetch(apiUrl, {
@@ -191,17 +221,27 @@ async function fetchCredlyCredential(url: string): Promise<VerifiedCredential | 
     skills: Array.isArray(data.skills)
       ? (data.skills as unknown[]).map((skill) => pick(skill)).filter(Boolean).slice(0, 20)
       : [],
+    evidence: 'structured',
   };
 }
 
+/**
+ * Returns null when the link cannot be shown to describe one specific credential.
+ * Platform homepages, redirect-to-marketing pages and unparseable responses are
+ * rejected rather than recorded as a verification.
+ */
 export async function verifyCredentialUrl(rawUrl: string): Promise<VerifiedCredential | null> {
   const trimmed = rawUrl.trim();
   if (!isAllowedCredentialUrl(trimmed)) return null;
 
   try {
     if (/api\.credly\.com|credly\.com\/badges\//i.test(trimmed)) {
-      const credly = await fetchCredlyCredential(trimmed);
-      if (credly) return credly;
+      try {
+        const credly = await fetchCredlyCredential(trimmed);
+        if (credly) return credly;
+      } catch {
+        // The badge API is rate-limited or unavailable; fall back to the public page.
+      }
     }
 
     const response = await fetch(trimmed, {
@@ -218,14 +258,16 @@ export async function verifyCredentialUrl(rawUrl: string): Promise<VerifiedCrede
 
     if (contentType.includes('application/json')) {
       const data = (await response.json()) as Record<string, unknown>;
-      return parseCredentialFromHtml(
+      const credential = parseCredentialFromHtml(
         `<script type="application/ld+json">${JSON.stringify(data)}</script>`,
         finalUrl,
       );
+      return credential.evidence === 'weak' ? null : credential;
     }
 
     const html = await response.text();
-    return parseCredentialFromHtml(html, finalUrl);
+    const credential = parseCredentialFromHtml(html, finalUrl);
+    return credential.evidence === 'weak' ? null : credential;
   } catch {
     return null;
   }
