@@ -39,13 +39,22 @@ const clientOrigins = clientUrlRaw
   .filter(Boolean);
 
 const storageDriver = read('STORAGE_DRIVER', 'local');
-if (storageDriver !== 'local' && storageDriver !== 'supabase') {
-  throw new Error(`STORAGE_DRIVER must be "local" or "supabase", received "${storageDriver}"`);
+if (storageDriver !== 'local' && storageDriver !== 'supabase' && storageDriver !== 'r2') {
+  throw new Error(`STORAGE_DRIVER must be "local", "supabase" or "r2", received "${storageDriver}"`);
 }
 const supabaseUrl = read('SUPABASE_URL', '');
 const supabaseServiceRoleKey = read('SUPABASE_SERVICE_ROLE_KEY', '');
 if (storageDriver === 'supabase' && (!supabaseUrl || !supabaseServiceRoleKey)) {
   throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required when STORAGE_DRIVER=supabase');
+}
+const r2AccountId = read('R2_ACCOUNT_ID', '');
+const r2AccessKeyId = read('R2_ACCESS_KEY_ID', '');
+const r2SecretAccessKey = read('R2_SECRET_ACCESS_KEY', '');
+const r2Bucket = read('R2_BUCKET', '');
+if (storageDriver === 'r2' && (!r2AccountId || !r2AccessKeyId || !r2SecretAccessKey || !r2Bucket)) {
+  throw new Error(
+    'R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_BUCKET are required when STORAGE_DRIVER=r2',
+  );
 }
 
 export const env = {
@@ -81,6 +90,14 @@ export const env = {
     url: supabaseUrl,
     serviceRoleKey: supabaseServiceRoleKey,
     bucket: read('SUPABASE_STORAGE_BUCKET', 'documents'),
+    r2: {
+      accountId: r2AccountId,
+      accessKeyId: r2AccessKeyId,
+      secretAccessKey: r2SecretAccessKey,
+      bucket: r2Bucket,
+      endpoint: read('R2_ENDPOINT', ''),
+      region: read('R2_REGION', 'auto'),
+    },
   },
 
   llm: {

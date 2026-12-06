@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { env } from '../config/env.js';
 import { ApiError } from './ApiError.js';
+import { deleteR2Object, downloadR2Object, uploadR2Object } from './r2Storage.js';
 import {
   deleteSupabaseObject,
   downloadSupabaseObject,
@@ -11,7 +12,7 @@ import {
 export const uploadDir = path.resolve(process.cwd(), env.upload.dir);
 
 export function isRemoteStorage(): boolean {
-  return env.storage.driver === 'supabase';
+  return env.storage.driver !== 'local';
 }
 
 function localPath(key: string): string {
@@ -40,8 +41,12 @@ export async function putObject(
   ownerId: number,
 ): Promise<string> {
   const key = buildKey(ownerId, extension);
-  if (isRemoteStorage()) {
+  if (env.storage.driver === 'supabase') {
     await uploadSupabaseObject(key, buffer, mimeType);
+    return key;
+  }
+  if (env.storage.driver === 'r2') {
+    await uploadR2Object(key, buffer, mimeType);
     return key;
   }
   fs.mkdirSync(uploadDir, { recursive: true });
@@ -51,8 +56,11 @@ export async function putObject(
 
 export async function getObject(key: string): Promise<Buffer> {
   if (!key) throw ApiError.notFound('File is no longer available');
-  if (isRemoteStorage()) {
+  if (env.storage.driver === 'supabase') {
     return downloadSupabaseObject(key);
+  }
+  if (env.storage.driver === 'r2') {
+    return downloadR2Object(key);
   }
   const full = localPath(key);
   if (!fs.existsSync(full)) {
@@ -63,8 +71,12 @@ export async function getObject(key: string): Promise<Buffer> {
 
 export async function deleteObject(key: string): Promise<void> {
   if (!key) return;
-  if (isRemoteStorage()) {
+  if (env.storage.driver === 'supabase') {
     await deleteSupabaseObject(key);
+    return;
+  }
+  if (env.storage.driver === 'r2') {
+    await deleteR2Object(key);
     return;
   }
   const full = localPath(key);
