@@ -286,12 +286,28 @@ export default function EmployerApplicantDetail() {
                 {text(item.level) && <span className="badge ml-2 bg-primary-fixed text-on-primary-fixed-variant">{text(item.level)}</span>}
               </p>
             ))}
-            {sectionList('Certifications', seeker?.certifications ?? [], (item) => (
-              <div>
-                <p className="font-semibold text-on-surface">{text(item.name)}</p>
-                <p className="text-xs text-on-surface-variant">{text(item.issuing_organization)}</p>
-              </div>
-            ))}
+            {sectionList('Certifications', seeker?.certifications ?? [], (item) => {
+              const verified = text(item.verification_status) === 'verified';
+              const source = text(item.credential_source);
+              const dates = [text(item.issue_date), text(item.expiration_date)].filter(Boolean).join(' – ');
+              return (
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-semibold text-on-surface">{text(item.name)}</p>
+                    {verified && (
+                      <span className="badge bg-primary-fixed text-on-primary-fixed-variant">
+                        <Icon name="verified" className="text-[14px]" />Verified
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-on-surface-variant">
+                    {text(item.issuing_organization)}
+                    {source ? ` · ${source}` : ''}
+                  </p>
+                  {dates && <p className="text-xs text-on-surface-variant">{dates}</p>}
+                </div>
+              );
+            })}
           </div>
         )}
 
