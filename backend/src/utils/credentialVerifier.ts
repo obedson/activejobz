@@ -161,6 +161,13 @@ export function parseCredentialFromHtml(html: string, url: string): VerifiedCred
   name = name || extractMeta(html, ['og:title', 'twitter:title']);
   issuer = issuer || extractMeta(html, ['og:site_name', 'author', 'twitter:site']);
 
+  // Credly titles read "<badge> was issued by <issuer> to <earner>"; keep the badge and the real issuer.
+  const issuedBy = name.match(/^(.+?)\s+was issued by\s+(.+?)(?:\s+to\s+.+)?$/i);
+  if (issuedBy) {
+    name = issuedBy[1].trim();
+    issuer = issuedBy[2].trim();
+  }
+
   const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   if (!name && titleTag?.[1]) name = decodeHtml(titleTag[1]).split('|')[0].trim();
 

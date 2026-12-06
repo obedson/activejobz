@@ -86,6 +86,19 @@ describe('parseCredentialFromHtml', () => {
     expect(result.evidence).toBe('issuer-statement');
   });
 
+  it('splits a Credly "was issued by" title into badge and issuer', () => {
+    const html = `
+      <html><head>
+        <title>CKAD: Certified Kubernetes Application Developer - Credly</title>
+        <meta property="og:title" content="CKAD: Certified Kubernetes Application Developer was issued by The Linux Foundation to Benjamin Muschko." />
+        <meta property="og:site_name" content="Credly" />
+      </head></html>`;
+    const result = parseCredentialFromHtml(html, 'https://www.credly.com/badges/98ba0895-b669-47d5-8206-50b7223940e3');
+    expect(result.name).toBe('CKAD: Certified Kubernetes Application Developer');
+    expect(result.issuingOrganization).toBe('The Linux Foundation');
+    expect(result.evidence).toBe('issuer-statement');
+  });
+
   it('marks a platform shell as weak evidence', () => {
     const html = '<html><head><title>Credly</title><meta property="og:site_name" content="Credly" /></head><body></body></html>';
     const result = parseCredentialFromHtml(html, 'https://www.credly.com/badges/does-not-exist');
@@ -150,7 +163,7 @@ describe('verifyCredentialUrl', () => {
     const credential = await verifyCredentialUrl('https://www.credly.com/badges/98ba0895-b669-47d5-8206-50b7223940e3');
     expect(credential).not.toBeNull();
     expect(credential?.source).toBe('credly');
-    expect(credential?.issuingOrganization).toBe('Credly');
+    expect(credential?.issuingOrganization).toBe('The Linux Foundation');
     expect(credential?.evidence).toBe('issuer-statement');
   });
 
