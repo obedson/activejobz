@@ -21,8 +21,10 @@
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "jsonwebtoken": "^9.0.2",
+    "mammoth": "^1.13.1",
     "multer": "^2.5.0",
     "mysql2": "^3.11.3",
+    "pdf-parse": "^2.4.5",
     "pdfkit": "^0.15.0",
     "zod": "^3.23.8"
   },

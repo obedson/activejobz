@@ -7,6 +7,9 @@ import { buildCoverLetterPdf, buildCvPdf, type CvDocumentData } from '../../util
 import { deleteStoredFile, writeGeneratedFile } from '../../utils/storage.js';
 import { getPublicJob } from '../jobs/jobs.service.js';
 import { getFullProfile, type SeekerProfile } from '../profile/profile.service.js';
+import { getPrimaryCv } from '../documents/documents.service.js';
+import { readStoredFile } from '../../utils/storage.js';
+import { extractDocumentText } from '../../utils/documentText.js';
 
 export const coverLetterSchema = z.object({
   notes: z.string().max(1000).optional(),
@@ -66,6 +69,20 @@ function toMatchProfile(profile: SeekerProfile): MatchProfile {
   };
 }
 
+async function getPrimaryCvContext(userId: number): Promise<string> {
+  try {
+    const cv = await getPrimaryCv(userId);
+    if (!cv) return '';
+    const buffer = readStoredFile(String(cv.file_path));
+    const { text, truncated } = await extractDocumentText(buffer, String(cv.mime_type));
+    if (!text) return '';
+    const notice = truncated ? '\n[CV text truncated to the first 20,000 characters]' : '';
+    return `\nCandidate CV (uploaded, extracted text): \n${text}${notice}`;
+  } catch {
+    return '';
+  }
+}
+
 function assertConfigured(): void {
   if (!isLlmConfigured()) {
     throw new ApiError(
@@ -108,6 +125,7 @@ export async function analyzeJob(userId: number, jobId: number): Promise<Row> {
   assertConfigured();
   const job = await getPublicJob(jobId);
   const profile = await getFullProfile(userId);
+  const cvContext = await getPrimaryCvContext(userId);
   const match = computeMatch(toMatchProfile(profile), {
     title: String(job.title),
     description: String(job.description),
@@ -126,8 +144,9 @@ export async function analyzeJob(userId: number, jobId: number): Promise<Row> {
     `Candidate summary: ${profile.profile?.summary ?? 'Not set'}`,
     `Candidate skills: ${profile.skills.map((skill) => skill.name).join(', ') || 'None listed'}`,
     `Candidate experience entries: ${profile.experience.length}`,
+    cvContext,
     '',
-    'Give a short, honest assessment of fit: strengths, gaps, and one concrete suggestion. Respond as plain text.',
+    'Give a short, honest assessment of fit: strengths, gaps, and one concrete suggestion. Respond as plain text. Prefer facts from the uploaded CV when present and fill gaps from the profile.',
   ].join('\n');
 
   const analysis = await generateTextWithRetry(prompt, {
@@ -142,9 +161,11 @@ export async function tailorCv(userId: number, jobId: number): Promise<Row> {
   assertConfigured();
   const job = await getPublicJob(jobId);
   const profile = await getFullProfile(userId);
+  const cvContext = await getPrimaryCvContext(userId);
 
   const prompt = [
-    'You are rewriting a CV so it is tailored to the job below. Use ONLY facts present in the candidate profile. Do not invent employers, degrees, dates or skills.',
+    'You are rewriting a CV so it is tailored to the job below and passes ATS screening. Use ONLY facts present in the candidate profile or the uploaded CV. Do not invent employers, degrees, dates or skills.',
+    'Prioritize the uploaded CV text as the source of truth; fill any gaps from the structured profile.',
     '',
     `Job title: ${job.title}`,
     `Company: ${String(job.companyName ?? '')}`,
@@ -159,7 +180,9 @@ export async function tailorCv(userId: number, jobId: number): Promise<Row> {
       education: profile.education,
       skills: profile.skills,
       certifications: profile.certifications,
+      referees: profile.referees,
     }),
+    cvContext,
     '',
     'Return JSON with exactly these keys: headline, summary, skills (array of strings), experience (array of {title, company, startDate, endDate, description}), education (array of {institution, degree, fieldOfStudy, startDate, endDate}), certifications (array of {name, issuingOrganization}).',
   ].join('\n');
@@ -199,10 +222,12 @@ export async function generateCoverLetter(
   assertConfigured();
   const job = await getPublicJob(jobId);
   const profile = await getFullProfile(userId);
+  const cvContext = await getPrimaryCvContext(userId);
 
   const prompt = [
     'Write a concise, specific cover letter (3-4 short paragraphs) for the candidate below applying to the role described.',
-    'Use only facts from the candidate profile. Do not invent achievements. Address the hiring manager generically.',
+    'Use only facts from the candidate CV and profile. Do not invent achievements. Address the hiring manager generically.',
+    'Draw on education and certifications where they strengthen the case.',
     '',
     `Role: ${input.role || String(job.title)}`,
     `Company: ${input.companyName || String(job.companyName ?? 'the company')}`,
@@ -214,14 +239,17 @@ export async function generateCoverLetter(
     `Summary: ${profile.profile?.summary ?? 'Not set'}`,
     `Skills: ${profile.skills.map((skill) => skill.name).join(', ') || 'None listed'}`,
     `Experience: ${JSON.stringify(profile.experience)}`,
+    `Education: ${JSON.stringify(profile.education)}`,
+    `Certifications: ${JSON.stringify(profile.certifications)}`,
+    cvContext,
     input.notes ? `Additional notes from the candidate: ${input.notes}` : '',
   ]
     .filter(Boolean)
     .join('\n');
 
   const body = await generateTextWithRetry(prompt, {
-    system: 'You are a professional cover letter writer. Plain text only, no subject line, no salutation placeholder.',
-    maxTokens: 900,
+    system: 'You are a professional cover letter writer. Plain text only, no subject line, no salutation placeholder. Prefer facts from the uploaded CV when present and fill gaps from the profile.',
+    maxTokens: 1200,
   });
 
   const trimmedBody = body.trim();
