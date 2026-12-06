@@ -35,6 +35,7 @@ interface CrudSectionProps {
   toPayload: (form: FormState) => Record<string, unknown>;
   basePath: string;
   refresh: () => Promise<void>;
+  showVerifyLink?: boolean;
 }
 
 function nil(value: string): string | null {
@@ -53,6 +54,7 @@ function CrudSection({
   toPayload,
   basePath,
   refresh,
+  showVerifyLink = false,
 }: CrudSectionProps) {
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -83,6 +85,44 @@ function CrudSection({
     setEditingId(null);
     setForm({});
     setError(null);
+  };
+
+  const [verifyUrl, setVerifyUrl] = useState('');
+  const [verifying, setVerifying] = useState(false);
+
+  const verifyLink = async () => {
+    const url = verifyUrl.trim();
+    if (!url) {
+      setError('Paste a credential or badge link to verify.');
+      return;
+    }
+    setVerifying(true);
+    setError(null);
+    try {
+      const result = await api<{ credential: { name: string; issuingOrganization: string; issueDate: string | null; expirationDate: string | null; credentialId: string | null; credentialUrl: string; source: string; verificationStatus: string } }>(
+        '/credentials/verify',
+        { method: 'POST', body: { url } },
+      );
+      const credential = result.credential;
+      const mapped: FormState = {
+        name: credential.name,
+        issuingOrganization: credential.issuingOrganization,
+        issueDate: credential.issueDate ?? '',
+        expirationDate: credential.expirationDate ?? '',
+        credentialId: credential.credentialId ?? '',
+        credentialUrl: credential.credentialUrl,
+        credentialSource: credential.source,
+        verificationStatus: credential.verificationStatus,
+      };
+      setEditingId(null);
+      setForm(mapped);
+      setNotice('Credential verified. Review and save.');
+      setVerifyUrl('');
+    } catch (err) {
+      setError(formatApiError(err, 'Could not verify this link'));
+    } finally {
+      setVerifying(false);
+    }
   };
 
   const submit = async (event: FormEvent) => {
@@ -152,6 +192,35 @@ function CrudSection({
 
       {open ? (
         <form onSubmit={submit} className="mt-4 space-y-4 rounded-xl border border-outline-variant bg-surface-container-low/70 p-4">
+          {showVerifyLink && (
+            <div className="space-y-2 rounded-lg border border-primary-fixed/60 bg-primary-fixed/10 p-3">
+              <label className="label" htmlFor={`${basePath}-verify-url`}>
+                Verify a credential or badge link
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  id={`${basePath}-verify-url`}
+                  className="input flex-1"
+                  type="url"
+                  placeholder="https://www.credly.com/badges/... or https://coursera.org/verify/..."
+                  value={verifyUrl}
+                  onChange={(event) => setVerifyUrl(event.target.value)}
+                />
+                <button
+                  type="button"
+                  className="btn-secondary shrink-0"
+                  onClick={() => void verifyLink()}
+                  disabled={verifying}
+                >
+                  <Icon name="verified" className="text-[16px]" />
+                  {verifying ? 'Verifying...' : 'Verify & fill'}
+                </button>
+              </div>
+              <p className="text-xs text-on-surface-variant">
+                Paste a public Credly badge or Coursera / Udemy certificate link. We read the badge and prefill the fields for you.
+              </p>
+            </div>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             {fields.map((field) => (
               <div key={field.name} className={field.type === 'textarea' ? 'sm:col-span-2' : undefined}>
@@ -279,6 +348,8 @@ export default function SeekerProfile() {
         postalCode: details?.postalCode ?? '',
         linkedinUrl: details?.linkedinUrl ?? '',
         websiteUrl: details?.websiteUrl ?? '',
+        learningPlatform: details?.learningPlatform ?? '',
+        learningProfileUrl: details?.learningProfileUrl ?? '',
         yearsExperience: details?.yearsExperience != null ? String(details.yearsExperience) : '',
         currentTitle: details?.currentTitle ?? '',
       });
@@ -313,6 +384,8 @@ export default function SeekerProfile() {
           postalCode: nil(personal.postalCode),
           linkedinUrl: nil(personal.linkedinUrl),
           websiteUrl: nil(personal.websiteUrl),
+          learningPlatform: nil(personal.learningPlatform),
+          learningProfileUrl: nil(personal.learningProfileUrl),
           yearsExperience: personal.yearsExperience ? Number(personal.yearsExperience) : null,
           currentTitle: nil(personal.currentTitle),
         },
@@ -354,6 +427,8 @@ export default function SeekerProfile() {
     { name: 'yearsExperience', label: 'Years of experience', type: 'number' },
     { name: 'linkedinUrl', label: 'LinkedIn URL', type: 'url', placeholder: 'https://linkedin.com/in/...' },
     { name: 'websiteUrl', label: 'Website URL', type: 'url', placeholder: 'https://...' },
+    { name: 'learningPlatform', label: 'Learning platform', placeholder: 'Coursera, Udemy, Credly...' },
+    { name: 'learningProfileUrl', label: 'Learning profile URL', type: 'url', placeholder: 'https://coursera.org/user/...' },
   ];
 
   return (
@@ -600,6 +675,8 @@ export default function SeekerProfile() {
             expirationDate: text(item.expiration_date),
             credentialId: text(item.credential_id),
             credentialUrl: text(item.credential_url),
+            credentialSource: text(item.credential_source),
+            verificationStatus: text(item.verification_status),
           })}
           toPayload={(form) => ({
             name: form.name,
@@ -608,10 +685,18 @@ export default function SeekerProfile() {
             expirationDate: nil(form.expirationDate),
             credentialId: nil(form.credentialId),
             credentialUrl: nil(form.credentialUrl),
+            credentialSource: nil(form.credentialSource),
+            verificationStatus: nil(form.verificationStatus),
           })}
+          showVerifyLink
           renderItem={(item) => (
             <div>
-              <p className="text-sm font-semibold text-on-surface">{text(item.name)}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-semibold text-on-surface">{text(item.name)}</p>
+                {item.verification_status === 'verified' && (
+                  <span className="badge bg-tertiary-fixed/50 text-on-tertiary-fixed-variant">Verified</span>
+                )}
+              </div>
               <p className="text-sm text-on-surface-variant">
                 {[text(item.issuing_organization), text(item.issue_date)].filter(Boolean).join(' · ')}
               </p>

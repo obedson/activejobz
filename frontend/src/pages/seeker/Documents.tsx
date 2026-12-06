@@ -19,6 +19,7 @@ interface DocumentsResponse {
 const KIND_LABELS: Record<DocumentItem['kind'], string> = {
   cv: 'CV',
   cover_letter: 'Cover letter',
+  certificate: 'Certificate',
   portfolio: 'Portfolio',
   other: 'Other',
 };

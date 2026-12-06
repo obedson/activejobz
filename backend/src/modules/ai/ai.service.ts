@@ -7,7 +7,7 @@ import { buildCoverLetterPdf, buildCvPdf, type CvDocumentData } from '../../util
 import { deleteStoredFile, writeGeneratedFile } from '../../utils/storage.js';
 import { getPublicJob } from '../jobs/jobs.service.js';
 import { getFullProfile, type SeekerProfile } from '../profile/profile.service.js';
-import { getPrimaryCv } from '../documents/documents.service.js';
+import { getPrimaryCv, listByKind } from '../documents/documents.service.js';
 import { readStoredFile } from '../../utils/storage.js';
 import { extractDocumentText } from '../../utils/documentText.js';
 
@@ -66,7 +66,36 @@ function toMatchProfile(profile: SeekerProfile): MatchProfile {
     headline: details?.headline ?? null,
     summary: details?.summary ?? null,
     location: details?.location ?? null,
+    certifications: profile.certifications.map((cert) =>
+      [cert.name, cert.issuing_organization].filter(Boolean).join(' '),
+    ),
+    education: profile.education.map((entry) => ({
+      institution: entry.institution ? String(entry.institution) : null,
+      fieldOfStudy: entry.field_of_study ? String(entry.field_of_study) : null,
+      degree: entry.degree ? String(entry.degree) : null,
+    })),
   };
+}
+
+async function getCertificateContext(userId: number): Promise<string> {
+  try {
+    const docs = await listByKind(userId, 'certificate');
+    const parts: string[] = [];
+    for (const doc of docs.slice(0, 5)) {
+      try {
+        const buffer = readStoredFile(String(doc.file_path));
+        const { text } = await extractDocumentText(buffer, String(doc.mime_type));
+        if (text) parts.push(text);
+      } catch {
+        // Skip unreadable certificate files.
+      }
+    }
+    if (parts.length === 0) return '';
+    const joined = parts.join('\n\n---\n\n').slice(0, 20000);
+    return `\nCandidate certificates (uploaded, extracted text):\n${joined}`;
+  } catch {
+    return '';
+  }
 }
 
 async function getPrimaryCvContext(userId: number): Promise<string> {
@@ -126,6 +155,7 @@ export async function analyzeJob(userId: number, jobId: number): Promise<Row> {
   const job = await getPublicJob(jobId);
   const profile = await getFullProfile(userId);
   const cvContext = await getPrimaryCvContext(userId);
+  const certContext = await getCertificateContext(userId);
   const match = computeMatch(toMatchProfile(profile), {
     title: String(job.title),
     description: String(job.description),
@@ -145,6 +175,7 @@ export async function analyzeJob(userId: number, jobId: number): Promise<Row> {
     `Candidate skills: ${profile.skills.map((skill) => skill.name).join(', ') || 'None listed'}`,
     `Candidate experience entries: ${profile.experience.length}`,
     cvContext,
+    certContext,
     '',
     'Give a short, honest assessment of fit: strengths, gaps, and one concrete suggestion. Respond as plain text. Prefer facts from the uploaded CV when present and fill gaps from the profile.',
   ].join('\n');
@@ -162,6 +193,7 @@ export async function tailorCv(userId: number, jobId: number): Promise<Row> {
   const job = await getPublicJob(jobId);
   const profile = await getFullProfile(userId);
   const cvContext = await getPrimaryCvContext(userId);
+  const certContext = await getCertificateContext(userId);
 
   const prompt = [
     'You are rewriting a CV so it is tailored to the job below and passes ATS screening. Use ONLY facts present in the candidate profile or the uploaded CV. Do not invent employers, degrees, dates or skills.',
@@ -183,6 +215,7 @@ export async function tailorCv(userId: number, jobId: number): Promise<Row> {
       referees: profile.referees,
     }),
     cvContext,
+    certContext,
     '',
     'Return JSON with exactly these keys: headline, summary, skills (array of strings), experience (array of {title, company, startDate, endDate, description}), education (array of {institution, degree, fieldOfStudy, startDate, endDate}), certifications (array of {name, issuingOrganization}).',
   ].join('\n');
@@ -223,6 +256,7 @@ export async function generateCoverLetter(
   const job = await getPublicJob(jobId);
   const profile = await getFullProfile(userId);
   const cvContext = await getPrimaryCvContext(userId);
+  const certContext = await getCertificateContext(userId);
 
   const prompt = [
     'Write a concise, specific cover letter (3-4 short paragraphs) for the candidate below applying to the role described.',
@@ -242,6 +276,7 @@ export async function generateCoverLetter(
     `Education: ${JSON.stringify(profile.education)}`,
     `Certifications: ${JSON.stringify(profile.certifications)}`,
     cvContext,
+    certContext,
     input.notes ? `Additional notes from the candidate: ${input.notes}` : '',
   ]
     .filter(Boolean)

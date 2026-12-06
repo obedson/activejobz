@@ -84,6 +84,13 @@ export async function deleteDocument(userId: number, id: number): Promise<void> 
   }
 }
 
+export async function listByKind(userId: number, kind: string): Promise<Row[]> {
+  return query<Row>(
+    `SELECT ${SELECT_COLUMNS} FROM documents WHERE user_id = ? AND kind = ? ORDER BY created_at DESC`,
+    [userId, kind],
+  );
+}
+
 export async function getPrimaryCv(userId: number): Promise<Row | null> {
   const rows = await query<Row>(
     `SELECT ${SELECT_COLUMNS} FROM documents WHERE user_id = ? AND kind = 'cv' ORDER BY is_primary_cv DESC, created_at DESC LIMIT 1`,

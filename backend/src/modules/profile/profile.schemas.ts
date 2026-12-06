@@ -20,6 +20,8 @@ export const personalInfoSchema = z.object({
   postalCode: nullableString(20),
   linkedinUrl: optionalSafeUrl,
   websiteUrl: optionalSafeUrl,
+  learningPlatform: z.string().trim().max(50).nullable().optional(),
+  learningProfileUrl: optionalSafeUrl,
   yearsExperience: z.number().int().min(0).max(60).nullable().optional(),
   currentTitle: nullableString(200),
 });
@@ -63,6 +65,8 @@ export const certificationSchema = z.object({
   expirationDate: dateField,
   credentialId: nullableString(100),
   credentialUrl: optionalSafeUrl,
+  credentialSource: z.string().trim().max(30).nullable().optional(),
+  verificationStatus: z.enum(['verified', 'unverified']).nullable().optional(),
 });
 
 export const refereeSchema = z.object({

@@ -7,6 +7,7 @@ import aiRoutes from './modules/ai/ai.routes.js';
 import applicationRoutes from './modules/applications/applications.routes.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import billingRoutes from './modules/billing/billing.routes.js';
+import credentialsRoutes from './modules/credentials/credentials.routes.js';
 import documentRoutes from './modules/documents/documents.routes.js';
 import employerRoutes from './modules/employer/employer.routes.js';
 import externalJobsRoutes from './modules/external-jobs/external-jobs.routes.js';
@@ -49,6 +50,7 @@ export function createApp() {
   app.use('/api/ai', aiRoutes);
   app.use('/api/profile', profileRoutes);
   app.use('/api/documents', documentRoutes);
+  app.use('/api/credentials', credentialsRoutes);
   app.use('/api/interests', interestsRoutes);
   app.use('/api/billing', billingRoutes);
   app.use('/api/trackers', trackersRoutes);

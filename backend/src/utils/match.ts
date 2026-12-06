@@ -4,6 +4,8 @@ export interface MatchProfile {
   headline: string | null;
   summary: string | null;
   location: string | null;
+  certifications?: string[];
+  education?: Array<{ institution?: string | null; fieldOfStudy?: string | null; degree?: string | null }>;
 }
 
 export interface MatchJob {
@@ -18,6 +20,8 @@ export interface MatchOutput {
   reasons: {
     skillMatches: string[];
     experienceMatches: string[];
+    certificationMatches: string[];
+    educationMatches: string[];
     locationMatch: boolean;
     titleSimilarity: number;
     keywords: string[];
@@ -46,6 +50,7 @@ function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
 
+
 export function computeMatch(profile: MatchProfile, job: MatchJob): MatchOutput {
   const jobText = `${job.title} ${job.description} ${job.requirements ?? ''}`;
   const jobTokens = new Set(tokens(jobText));
@@ -55,6 +60,19 @@ export function computeMatch(profile: MatchProfile, job: MatchJob): MatchOutput 
 
   const skillMatches = profile.skills.filter((skill) => jobTokens.has(skill.toLowerCase()));
   const keywords = [...jobTokens].filter((token) => profileTokens.has(token)).slice(0, 8);
+
+  const certificationText = (profile.certifications ?? []).join(' ');
+  const certificationTokens = new Set(tokens(certificationText));
+  const certificationMatches = [...jobTokens].filter((token) => certificationTokens.has(token)).slice(0, 5);
+
+  const educationTokens = new Set(
+    (profile.education ?? []).flatMap((entry) =>
+      tokens(
+        [entry.institution, entry.fieldOfStudy, entry.degree].filter(Boolean).join(' '),
+      ),
+    ),
+  );
+  const educationMatches = [...jobTokens].filter((token) => educationTokens.has(token)).slice(0, 5);
 
   const titleWords = new Set(tokens(job.title));
   const headlineWords = new Set(tokens(profile.headline ?? ''));
@@ -71,11 +89,13 @@ export function computeMatch(profile: MatchProfile, job: MatchJob): MatchOutput 
   }
 
   const score = clamp01(
-    skillMatches.length * 0.12 +
-      keywords.length * 0.05 +
-      titleSimilarity * 0.25 +
-      (locationMatch ? 0.15 : 0) +
-      (profile.yearsExperience ? Math.min(0.2, profile.yearsExperience * 0.03) : 0),
+    skillMatches.length * 0.1 +
+      keywords.length * 0.04 +
+      titleSimilarity * 0.2 +
+      (locationMatch ? 0.12 : 0) +
+      (profile.yearsExperience ? Math.min(0.18, profile.yearsExperience * 0.025) : 0) +
+      Math.min(0.12, certificationMatches.length * 0.04) +
+      Math.min(0.08, educationMatches.length * 0.03),
   );
 
   return {
@@ -83,6 +103,8 @@ export function computeMatch(profile: MatchProfile, job: MatchJob): MatchOutput 
     reasons: {
       skillMatches,
       experienceMatches,
+      certificationMatches,
+      educationMatches,
       locationMatch,
       titleSimilarity: Math.round(titleSimilarity * 100) / 100,
       keywords,

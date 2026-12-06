@@ -56,6 +56,8 @@ export interface SeekerProfileDetails {
   postalCode: string | null;
   linkedinUrl: string | null;
   websiteUrl: string | null;
+  learningPlatform: string | null;
+  learningProfileUrl: string | null;
   yearsExperience: number | null;
   currentTitle: string | null;
   primaryDocumentId: number | null;
@@ -103,6 +105,8 @@ export async function getFullProfile(userId: number): Promise<SeekerProfile> {
           postalCode: (profile.postal_code as string | null) ?? null,
           linkedinUrl: (profile.linkedin_url as string | null) ?? null,
           websiteUrl: (profile.website_url as string | null) ?? null,
+          learningPlatform: (profile.learning_platform as string | null) ?? null,
+          learningProfileUrl: (profile.learning_profile_url as string | null) ?? null,
           yearsExperience: profile.years_experience == null ? null : Number(profile.years_experience),
           currentTitle: (profile.current_title as string | null) ?? null,
           primaryDocumentId: profile.primary_document_id == null ? null : Number(profile.primary_document_id),
@@ -120,7 +124,8 @@ export async function updatePersonalInfo(userId: number, input: PersonalInfoInpu
   await execute(
     `UPDATE job_seeker_profiles SET
        headline = ?, summary = ?, location = ?, city = ?, country = ?, postal_code = ?,
-       linkedin_url = ?, website_url = ?, years_experience = ?, current_title = ?
+       linkedin_url = ?, website_url = ?, learning_platform = ?, learning_profile_url = ?,
+       years_experience = ?, current_title = ?
      WHERE user_id = ?`,
     [
       input.headline ?? null,
@@ -131,6 +136,8 @@ export async function updatePersonalInfo(userId: number, input: PersonalInfoInpu
       input.postalCode ?? null,
       input.linkedinUrl || null,
       input.websiteUrl || null,
+      input.learningPlatform || null,
+      input.learningProfileUrl || null,
       input.yearsExperience ?? null,
       input.currentTitle ?? null,
       userId,
@@ -233,6 +240,8 @@ const CERTIFICATION_MAP = {
   expirationDate: { column: 'expiration_date', transform: (v: unknown) => v ?? null },
   credentialId: { column: 'credential_id', transform: (v: unknown) => v ?? null },
   credentialUrl: { column: 'credential_url', transform: (v: unknown) => (v ? v : null) },
+  credentialSource: { column: 'credential_source', transform: (v: unknown) => v ?? null },
+  verificationStatus: { column: 'verification_status', transform: (v: unknown) => v ?? null },
 };
 
 const REFEREE_MAP = {
@@ -312,10 +321,16 @@ export async function deleteSkill(userId: number, id: number): Promise<void> {
 export async function addCertification(userId: number, input: CertificationInput): Promise<Row> {
   const id = await insertRow(
     TABLES.certifications,
-    ['user_id', 'name', 'issuing_organization', 'issue_date', 'expiration_date', 'credential_id', 'credential_url'],
+    [
+      'user_id', 'name', 'issuing_organization', 'issue_date', 'expiration_date',
+      'credential_id', 'credential_url', 'credential_source', 'verification_status', 'verified_at',
+    ],
     [
       userId, input.name, input.issuingOrganization ?? null, input.issueDate ?? null,
       input.expirationDate ?? null, input.credentialId ?? null, input.credentialUrl || null,
+      input.credentialSource ?? null,
+      input.verificationStatus ?? null,
+      input.verificationStatus ? new Date() : null,
     ],
   );
   return getOwnedRow('certifications', id, userId);

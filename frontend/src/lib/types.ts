@@ -111,7 +111,7 @@ export interface SeekerSnapshot {
 
 export interface DocumentItem {
   id: number;
-  kind: 'cv' | 'cover_letter' | 'portfolio' | 'other';
+  kind: 'cv' | 'cover_letter' | 'certificate' | 'portfolio' | 'other';
   file_name: string;
   file_path: string;
   file_size: number;
@@ -138,6 +138,8 @@ export interface Profile {
     postalCode: string | null;
     linkedinUrl: string | null;
     websiteUrl: string | null;
+    learningPlatform: string | null;
+    learningProfileUrl: string | null;
     yearsExperience: number | null;
     currentTitle: string | null;
     primaryDocumentId: number | null;

@@ -17,7 +17,7 @@ import {
 } from './documents.service.js';
 
 const uploadSchema = z.object({
-  kind: z.enum(['cv', 'cover_letter', 'portfolio', 'other']).default('cv'),
+  kind: z.enum(['cv', 'cover_letter', 'certificate', 'portfolio', 'other']).default('cv'),
 });
 
 const owner = (req: Request): number => req.user!.id;

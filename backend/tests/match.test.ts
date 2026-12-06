@@ -61,6 +61,27 @@ describe('computeMatch', () => {
     expect(result.reasons.locationMatch).toBe(true);
   });
 
+  it('factors certifications and education into the score', () => {
+    const base = {
+      skills: ['TypeScript'],
+      yearsExperience: 2,
+      headline: 'Engineer',
+      summary: 'Building web apps.',
+      location: null,
+    };
+    const without = computeMatch(base, job).score;
+    const withCreds = computeMatch(
+      {
+        ...base,
+        certifications: ['React', 'REST APIs'],
+        education: [{ institution: 'MIT', fieldOfStudy: 'Computer Science', degree: 'B.Sc' }],
+      },
+      job,
+    );
+    expect(withCreds.score).toBeGreaterThan(without);
+    expect(withCreds.reasons.certificationMatches.length).toBeGreaterThan(0);
+  });
+
   it('ignores short tokens and stopwords when extracting keywords', () => {
     const result = computeMatch(
       { skills: [], yearsExperience: null, headline: 'the and for', summary: 'you will work', location: null },
