@@ -7,6 +7,9 @@ export interface GoogleConfig {
 interface CredentialResponse {
   credential?: string;
   select_by?: string;
+  error?: string;
+  error_description?: string;
+  error_uri?: string;
 }
 
 interface TokenClient {
@@ -68,8 +71,13 @@ export async function requestGoogleCredential(clientId: string): Promise<string>
         callback: (response: CredentialResponse) => {
           if (response.credential) {
             resolve(response.credential);
+            return;
+          }
+          const detail = response.error_description || response.error_uri || response.error;
+          if (detail) {
+            reject(new Error(`Google sign-in failed (${detail}).`));
           } else {
-            reject(new Error('Google sign-in was cancelled. Please try again.'));
+            reject(new Error('Google sign-in was cancelled or closed. Please try again.'));
           }
         },
       });
