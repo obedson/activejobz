@@ -78,6 +78,13 @@ export const env = {
     expiresIn: read('JWT_EXPIRES_IN', '7d'),
   },
 
+  google: {
+    clientId: read('GOOGLE_CLIENT_ID', ''),
+    clientSecret: read('GOOGLE_CLIENT_SECRET', ''),
+    redirectUri: read('GOOGLE_REDIRECT_URI', ''),
+    pendingTokenTtl: read('GOOGLE_PENDING_TOKEN_TTL', '10m'),
+  },
+
   bcryptRounds: readInt('BCRYPT_ROUNDS', 12),
 
   upload: {

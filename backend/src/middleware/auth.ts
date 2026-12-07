@@ -47,6 +47,36 @@ export function verifyTokenWithMeta(token: string): { user: AuthUser; iat?: numb
   };
 }
 
+export interface PendingGooglePayload {
+  kind: 'google_pending';
+  sub: string;
+  email: string;
+  name?: string;
+  given_name?: string;
+  family_name?: string;
+  picture?: string;
+}
+
+export function signPendingGoogleToken(payload: PendingGooglePayload, expiresIn: string): string {
+  const options = { algorithm: 'HS256', expiresIn } as jwt.SignOptions;
+  return jwt.sign({ ...payload, kind: 'google_pending' }, env.jwt.secret, options);
+}
+
+export function verifyPendingGoogleToken(token: string): PendingGooglePayload {
+  const payload = jwt.verify(token, env.jwt.secret, { algorithms: ['HS256'] }) as jwt.JwtPayload;
+  if (payload.kind !== 'google_pending' || typeof payload.sub !== 'string' || typeof payload.email !== 'string') {
+    throw ApiError.unauthorized('Invalid or expired sign-in session');
+  }
+  return {
+    kind: 'google_pending',
+    sub: payload.sub,
+    email: payload.email,
+    name: typeof payload.name === 'string' ? payload.name : undefined,
+    given_name: typeof payload.given_name === 'string' ? payload.given_name : undefined,
+    family_name: typeof payload.family_name === 'string' ? payload.family_name : undefined,
+    picture: typeof payload.picture === 'string' ? payload.picture : undefined,
+  };
+}
 export function verifyToken(token: string): AuthUser {
   return verifyTokenWithMeta(token).user;
 }

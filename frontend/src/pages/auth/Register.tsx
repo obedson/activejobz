@@ -1,6 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import Alert from '../../components/Alert';
+import GoogleSignInButton from '../../components/GoogleSignInButton';
 import Icon from '../../components/Icon';
 import { formatApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -93,6 +94,16 @@ export default function Register() {
         <p className="mt-1 text-sm text-on-surface-variant">Tell us how you want to use Active Jobz.</p>
 
         {error && <div className="mt-4"><Alert variant="error">{error}</Alert></div>}
+
+        <div className="mt-6">
+          <GoogleSignInButton role={role} label="Sign up with Google" />
+        </div>
+
+        <div className="mt-5 flex items-center gap-3 text-xs text-on-surface-variant">
+          <span className="h-px flex-1 bg-outline-variant"></span>
+          <span>or sign up with email</span>
+          <span className="h-px flex-1 bg-outline-variant"></span>
+        </div>
 
         <form onSubmit={submit} className="mt-6 space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row" role="radiogroup" aria-label="Account role">

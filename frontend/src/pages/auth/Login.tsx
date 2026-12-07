@@ -1,6 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import Alert from '../../components/Alert';
+import GoogleSignInButton from '../../components/GoogleSignInButton';
 import { formatApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { usePageTitle } from '../../lib/useTitle';
@@ -72,6 +73,17 @@ export default function Login() {
             {submitting ? 'Logging in...' : 'Log in'}
           </button>
         </form>
+
+        <div className="mt-6">
+          <div className="flex items-center gap-3 text-xs text-on-surface-variant">
+            <span className="h-px flex-1 bg-outline-variant"></span>
+            <span>or</span>
+            <span className="h-px flex-1 bg-outline-variant"></span>
+          </div>
+          <div className="mt-4">
+            <GoogleSignInButton role="job_seeker" />
+          </div>
+        </div>
 
         <p className="mt-5 text-center text-sm text-on-surface-variant">
           New to Active Jobz?{' '}

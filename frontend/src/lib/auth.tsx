@@ -12,36 +12,78 @@ export interface RegisterInput {
   companyName?: string;
 }
 
+export interface PendingGoogleSession {
+  token: string;
+  user: AuthUser;
+  pending: true;
+}
+
+export interface StoredSession {
+  token: string;
+  user: AuthUser;
+  pending?: boolean;
+}
+
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
+  pendingGoogle: PendingGoogleSession | null;
   login: (email: string, password: string) => Promise<AuthUser>;
   register: (input: RegisterInput) => Promise<AuthUser>;
+  completeGoogleSignup: (role: Role, companyName?: string) => Promise<AuthUser>;
+  exchangeGoogleCredential: (credential: string, role?: Role) => Promise<AuthUser>;
   logout: () => void;
   refresh: () => Promise<void>;
   updateSessionToken: (token: string) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
-const USER_KEY = 'activejobz_user';
+const SESSION_KEY = 'activejobz_session';
 
-function loadStoredUser(): AuthUser | null {
+function loadStoredSession(): StoredSession | null {
   try {
-    const raw = localStorage.getItem(USER_KEY);
-    return raw ? (JSON.parse(raw) as AuthUser) : null;
+    const legacy = localStorage.getItem('activejobz_user');
+    if (legacy) localStorage.removeItem('activejobz_user');
+    const raw = localStorage.getItem(SESSION_KEY);
+    return raw ? (JSON.parse(raw) as StoredSession) : null;
   } catch {
     return null;
   }
 }
 
+const LEGACY_USER_KEY = 'activejobz_user';
+
+function persistSession(session: StoredSession): void {
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  // Keep the legacy key in sync through the transition so a cached user is
+  // still available if any code still reads it.
+  localStorage.setItem(LEGACY_USER_KEY, JSON.stringify(session.user));
+}
+
+function clearStoredSession(): void {
+  localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(LEGACY_USER_KEY);
+}
+
+function toUser(session: StoredSession): AuthUser {
+  return session.user;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(loadStoredUser);
-  const [loading, setLoading] = useState<boolean>(() => Boolean(getToken()));
+  const [initialSession] = useState<StoredSession | null>(loadStoredSession);
+  const [user, setUser] = useState<AuthUser | null>(
+    initialSession && !initialSession.pending ? toUser(initialSession) : null,
+  );
+  const [pendingGoogle, setPendingGoogle] = useState<PendingGoogleSession | null>(
+    initialSession?.pending ? { token: initialSession.token, user: initialSession.user, pending: true } : null,
+  );
+  const [loading, setLoading] = useState<boolean>(() => Boolean(initialSession && !initialSession.pending));
 
   const clearSession = useCallback(() => {
     setToken(null);
-    localStorage.removeItem(USER_KEY);
+    clearStoredSession();
     setUser(null);
+    setPendingGoogle(null);
   }, []);
 
   useEffect(() => {
@@ -61,7 +103,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const data = await api<{ user: AuthUser }>('/auth/me');
         if (cancelled) return;
         setUser(data.user);
-        localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+        const session = loadStoredSession();
+        persistSession({ token: getToken() as string, user: data.user });
+        if (session?.pending) setPendingGoogle(null);
       } catch {
         if (cancelled) return;
         clearSession();
@@ -83,7 +127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     setToken(data.token);
     setUser(data.user);
-    localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+    persistSession({ token: data.token, user: data.user });
     return data.user;
   }, []);
 
@@ -94,9 +138,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     setToken(data.token);
     setUser(data.user);
-    localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+    persistSession({ token: data.token, user: data.user });
     return data.user;
   }, []);
+
+  const exchangeGoogleCredential = useCallback(async (credential: string, role?: Role) => {
+    const data = await api<{ user: AuthUser; token: string; isNewAccount: boolean }>('/auth/google', {
+      method: 'POST',
+      body: { credential, role },
+    });
+    if (data.isNewAccount) {
+      const pending: PendingGoogleSession = { token: data.token, user: data.user, pending: true };
+      setPendingGoogle(pending);
+      persistSession({ token: data.token, user: data.user, pending: true });
+      return data.user;
+    }
+    setToken(data.token);
+    setUser(data.user);
+    persistSession({ token: data.token, user: data.user });
+    return data.user;
+  }, []);
+
+  const completeGoogleSignup = useCallback(async (role: Role, companyName?: string) => {
+    const pending = pendingGoogle ?? loadStoredSession();
+    if (!pending?.pending) {
+      throw new Error('This Google sign-in session has expired. Please sign in again.');
+    }
+    const data = await api<{ user: AuthUser; token: string }>('/auth/google/finalize', {
+      method: 'POST',
+      body: { pendingToken: pending.token, role, companyName },
+    });
+    setToken(data.token);
+    setUser(data.user);
+    setPendingGoogle(null);
+    persistSession({ token: data.token, user: data.user });
+    return data.user;
+  }, [pendingGoogle]);
 
   const logout = useCallback(() => {
     if (getToken()) {
@@ -110,7 +187,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     const data = await api<{ user: AuthUser }>('/auth/me');
     setUser(data.user);
-    localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+    const session = loadStoredSession();
+    persistSession({ token: session?.token ?? (getToken() as string), user: data.user });
   }, []);
 
   const updateSessionToken = useCallback((token: string) => {
@@ -118,8 +196,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, login, register, logout, refresh, updateSessionToken }),
-    [user, loading, login, register, logout, refresh, updateSessionToken],
+    () => ({
+      user,
+      loading,
+      pendingGoogle,
+      login,
+      register,
+      completeGoogleSignup,
+      exchangeGoogleCredential,
+      logout,
+      refresh,
+      updateSessionToken,
+    }),
+    [
+      user,
+      loading,
+      pendingGoogle,
+      login,
+      register,
+      completeGoogleSignup,
+      exchangeGoogleCredential,
+      logout,
+      refresh,
+      updateSessionToken,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

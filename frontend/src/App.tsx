@@ -4,6 +4,8 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Billing from './pages/Billing';
 import Home from './pages/Home';
 import NotFound from './pages/NotFound';
+import AuthCallback from './pages/auth/AuthCallback';
+import CompleteSignup from './pages/auth/CompleteSignup';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import CompanyProfile from './pages/companies/CompanyProfile';
@@ -33,6 +35,8 @@ export default function App() {
         <Route path="companies/:slug" element={<CompanyProfile />} />
         <Route path="billing" element={<Billing />} />
         <Route path="login" element={<Login />} />
+        <Route path="auth/callback" element={<AuthCallback />} />
+        <Route path="auth/complete" element={<CompleteSignup />} />
         <Route path="register" element={<Register />} />
 
         <Route path="dashboard" element={<ProtectedRoute role="job_seeker"><SeekerDashboard /></ProtectedRoute>} />

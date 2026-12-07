@@ -26,3 +26,17 @@ export const changePasswordSchema = z.object({
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+export const googleAuthSchema = z.object({
+  credential: z.string().min(1).max(20000),
+  role: z.enum(['job_seeker', 'employer']).optional(),
+});
+
+export const googleFinalizeSchema = z.object({
+  pendingToken: z.string().min(1).max(4000),
+  role: z.enum(['job_seeker', 'employer']),
+  companyName: z.string().trim().min(1).max(200).optional(),
+});
+
+export type GoogleAuthInput = z.infer<typeof googleAuthSchema>;
+export type GoogleFinalizeInput = z.infer<typeof googleFinalizeSchema>;
