@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import GoogleButton from './GoogleButton';
 import { api } from '../lib/api';
-import type { GoogleConfig } from '../lib/googleAuth';
+import type { GoogleAuthPayload, GoogleConfig } from '../lib/googleAuth';
 
 interface GoogleSignInButtonProps {
   role?: 'job_seeker' | 'employer';
@@ -29,16 +29,19 @@ export default function GoogleSignInButton({ role, label = 'Continue with Google
     };
   }, []);
 
-  if (!config?.clientId) return null;
+  const handleSuccess = useCallback(
+    (payload: GoogleAuthPayload) => {
+      setError(null);
+      navigate('/auth/callback', { state: { ...payload, role } });
+    },
+    [navigate, role],
+  );
 
-  const handleSuccess = (credential: string) => {
-    setError(null);
-    navigate('/auth/callback', { state: { credential, role } });
-  };
-
-  const handleError = (message: string) => {
+  const handleError = useCallback((message: string) => {
     setError(message);
-  };
+  }, []);
+
+  if (!config?.clientId) return null;
 
   return (
     <div className="space-y-2">

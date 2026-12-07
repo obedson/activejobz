@@ -63,7 +63,12 @@ export function signPendingGoogleToken(payload: PendingGooglePayload, expiresIn:
 }
 
 export function verifyPendingGoogleToken(token: string): PendingGooglePayload {
-  const payload = jwt.verify(token, env.jwt.secret, { algorithms: ['HS256'] }) as jwt.JwtPayload;
+  let payload: jwt.JwtPayload;
+  try {
+    payload = jwt.verify(token, env.jwt.secret, { algorithms: ['HS256'] }) as jwt.JwtPayload;
+  } catch {
+    throw ApiError.unauthorized('This Google sign-in session has expired. Please sign in again.');
+  }
   if (payload.kind !== 'google_pending' || typeof payload.sub !== 'string' || typeof payload.email !== 'string') {
     throw ApiError.unauthorized('Invalid or expired sign-in session');
   }

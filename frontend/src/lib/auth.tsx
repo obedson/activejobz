@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, getToken, onUnauthorized, setToken } from './api';
+import type { GoogleAuthPayload } from './googleAuth';
 import type { AuthUser, Role } from './types';
 
 export interface RegisterInput {
@@ -31,7 +32,7 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<AuthUser>;
   register: (input: RegisterInput) => Promise<AuthUser>;
   completeGoogleSignup: (role: Role, companyName?: string) => Promise<AuthUser>;
-  exchangeGoogleCredential: (credential: string, role?: Role) => Promise<AuthUser>;
+  exchangeGoogleCredential: (payload: GoogleAuthPayload, role?: Role) => Promise<AuthUser>;
   logout: () => void;
   refresh: () => Promise<void>;
   updateSessionToken: (token: string) => void;
@@ -127,6 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     setToken(data.token);
     setUser(data.user);
+    setPendingGoogle(null);
     persistSession({ token: data.token, user: data.user });
     return data.user;
   }, []);
@@ -138,14 +140,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     setToken(data.token);
     setUser(data.user);
+    setPendingGoogle(null);
     persistSession({ token: data.token, user: data.user });
     return data.user;
   }, []);
 
-  const exchangeGoogleCredential = useCallback(async (credential: string, role?: Role) => {
+  const exchangeGoogleCredential = useCallback(async (payload: GoogleAuthPayload, role?: Role) => {
     const data = await api<{ user: AuthUser; token: string; isNewAccount: boolean }>('/auth/google', {
       method: 'POST',
-      body: { credential, role },
+      body: { ...payload, role },
     });
     if (data.isNewAccount) {
       const pending: PendingGoogleSession = { token: data.token, user: data.user, pending: true };

@@ -23,14 +23,35 @@ export const changePasswordSchema = z.object({
   newPassword: passwordField,
 });
 
+export const forgotPasswordSchema = z.object({
+  email: emailField,
+});
+
+export const verifyResetTokenSchema = z.object({
+  token: z.string().trim().min(10).max(512),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(10).max(512),
+  newPassword: passwordField,
+});
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type VerifyResetTokenInput = z.infer<typeof verifyResetTokenSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
-export const googleAuthSchema = z.object({
-  credential: z.string().min(1).max(20000),
-  role: z.enum(['job_seeker', 'employer']).optional(),
-});
+export const googleAuthSchema = z
+  .object({
+    credential: z.string().min(1).max(20000).optional(),
+    code: z.string().min(1).max(4000).optional(),
+    role: z.enum(['job_seeker', 'employer']).optional(),
+  })
+  .refine((data) => Boolean(data.credential || data.code), {
+    message: 'Google credential or authorization code is required',
+  });
 
 export const googleFinalizeSchema = z.object({
   pendingToken: z.string().min(1).max(4000),

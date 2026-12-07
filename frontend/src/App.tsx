@@ -6,8 +6,10 @@ import Home from './pages/Home';
 import NotFound from './pages/NotFound';
 import AuthCallback from './pages/auth/AuthCallback';
 import CompleteSignup from './pages/auth/CompleteSignup';
+import ForgotPassword from './pages/auth/ForgotPassword';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
+import ResetPassword from './pages/auth/ResetPassword';
 import CompanyProfile from './pages/companies/CompanyProfile';
 import EmployerApplicantDetail from './pages/employer/ApplicantDetail';
 import EmployerApplicants from './pages/employer/Applicants';
@@ -35,6 +37,8 @@ export default function App() {
         <Route path="companies/:slug" element={<CompanyProfile />} />
         <Route path="billing" element={<Billing />} />
         <Route path="login" element={<Login />} />
+        <Route path="forgot-password" element={<ForgotPassword />} />
+        <Route path="reset-password" element={<ResetPassword />} />
         <Route path="auth/callback" element={<AuthCallback />} />
         <Route path="auth/complete" element={<CompleteSignup />} />
         <Route path="register" element={<Register />} />

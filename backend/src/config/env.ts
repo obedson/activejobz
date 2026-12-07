@@ -85,6 +85,15 @@ export const env = {
     pendingTokenTtl: read('GOOGLE_PENDING_TOKEN_TTL', '10m'),
   },
 
+  passwordReset: {
+    ttlMinutes: Math.max(5, readInt('PASSWORD_RESET_TTL_MINUTES', 30)),
+  },
+
+  email: {
+    resendApiKey: read('RESEND_API_KEY', ''),
+    from: read('EMAIL_FROM', 'Active Jobz <noreply@activejobz.com>'),
+  },
+
   bcryptRounds: readInt('BCRYPT_ROUNDS', 12),
 
   upload: {

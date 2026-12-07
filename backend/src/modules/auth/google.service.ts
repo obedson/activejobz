@@ -17,38 +17,35 @@ import { query } from '../../config/db.js';
 import type { GoogleAuthInput, GoogleFinalizeInput } from './auth.schemas.js';
 
 let oauthClient: OAuth2Client | null = null;
+let oauthClientKey = '';
 
 function getClient(): OAuth2Client {
   if (!env.google.clientId) {
     throw new ApiError(503, 'Google sign-in is not configured on this server');
   }
-  if (!oauthClient) {
+  const key = `${env.google.clientId}:${env.google.clientSecret}`;
+  if (!oauthClient || oauthClientKey !== key) {
     oauthClient = new OAuth2Client(env.google.clientId, env.google.clientSecret || undefined);
+    oauthClientKey = key;
   }
   return oauthClient;
 }
 
-/**
- * Verify a Google Identity Services credential (an OpenID Connect id_token) and
- * return the normalized identity. Throws 401 on any verification failure.
- */
-export async function verifyGoogleCredential(credential: string): Promise<GoogleIdentity> {
-  const client = getClient();
-  let payload: { sub?: string; email?: string; email_verified?: boolean; given_name?: string; family_name?: string; name?: string; picture?: string } | undefined;
-  try {
-    const ticket = await client.verifyIdToken({
-      idToken: credential,
-      audience: env.google.clientId,
-    });
-    payload = ticket.getPayload() as typeof payload;
-  } catch {
-    throw ApiError.unauthorized('Google sign-in could not be verified. Please try again.');
-  }
+interface GooglePayloadLike {
+  sub?: string;
+  email?: string;
+  email_verified?: boolean;
+  given_name?: string;
+  family_name?: string;
+  name?: string;
+  picture?: string;
+}
+
+function normalizeGooglePayload(payload: GooglePayloadLike | undefined): GoogleIdentity {
   if (!payload || !payload.sub || !payload.email) {
     throw ApiError.unauthorized('Google sign-in could not be verified. Please try again.');
   }
-  const emailVerified: boolean | undefined = payload.email_verified;
-  if (emailVerified !== true) {
+  if (payload.email_verified !== true) {
     throw ApiError.unauthorized('Your Google email address is not verified.');
   }
   const given = typeof payload.given_name === 'string' ? payload.given_name : '';
@@ -57,11 +54,66 @@ export async function verifyGoogleCredential(credential: string): Promise<Google
   return {
     googleId: payload.sub,
     email: payload.email.toLowerCase(),
-    emailVerified: payload.email_verified !== false,
+    emailVerified: true,
     firstName: given || fullName.split(' ')[0] || 'Google',
     lastName: family || fullName.split(' ').slice(1).join(' ') || 'User',
     avatarUrl: typeof payload.picture === 'string' ? payload.picture : null,
   };
+}
+
+/**
+ * Verify a Google Identity Services credential (an OpenID Connect id_token) and
+ * return the normalized identity. Throws 401 on any verification failure.
+ */
+export async function verifyGoogleCredential(credential: string): Promise<GoogleIdentity> {
+  const client = getClient();
+  let payload: GooglePayloadLike | undefined;
+  try {
+    const ticket = await client.verifyIdToken({
+      idToken: credential,
+      audience: env.google.clientId,
+    });
+    payload = ticket.getPayload() as GooglePayloadLike | undefined;
+  } catch {
+    throw ApiError.unauthorized('Google sign-in could not be verified. Please try again.');
+  }
+  return normalizeGooglePayload(payload);
+}
+
+/**
+ * Exchange an OAuth2 authorization code (from GIS initCodeClient popup flow)
+ * for tokens using the client secret, then verify the returned identity.
+ */
+export async function verifyGoogleCode(code: string): Promise<GoogleIdentity> {
+  if (!env.google.clientId || !env.google.clientSecret) {
+    throw new ApiError(503, 'Google sign-in is not configured on this server');
+  }
+  const client = getClient();
+  let idToken: string | null | undefined;
+  let accessToken: string | null | undefined;
+  try {
+    const { tokens } = await client.getToken({ code, redirect_uri: 'postmessage' });
+    idToken = tokens.id_token;
+    accessToken = tokens.access_token;
+  } catch {
+    throw ApiError.unauthorized('Google sign-in could not be verified. Please try again.');
+  }
+
+  if (idToken) {
+    return verifyGoogleCredential(idToken);
+  }
+  if (!accessToken) {
+    throw ApiError.unauthorized('Google sign-in could not be verified. Please try again.');
+  }
+
+  const res = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) {
+    throw ApiError.unauthorized('Google sign-in could not be verified. Please try again.');
+  }
+  const userInfo = (await res.json()) as GooglePayloadLike;
+  return normalizeGooglePayload(userInfo);
 }
 
 function sessionFor(user: SafeUser): { user: SafeUser; token: string } {
@@ -82,7 +134,9 @@ export interface GoogleAuthResult {
  * the user row is created.
  */
 export async function signInWithGoogle(input: GoogleAuthInput): Promise<GoogleAuthResult> {
-  const identity = await verifyGoogleCredential(input.credential);
+  const identity = input.code
+    ? await verifyGoogleCode(input.code)
+    : await verifyGoogleCredential(input.credential ?? '');
 
   const existing = await query<ExistingUserMeta>('SELECT * FROM users WHERE email = ?', [identity.email]);
   const row = existing[0];

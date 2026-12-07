@@ -88,7 +88,15 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   }
 
   if (!response.ok) {
-    if (response.status === 401 && authToken && !path.startsWith('/auth/login') && !path.startsWith('/auth/register')) {
+    if (
+      response.status === 401 &&
+      authToken &&
+      !path.startsWith('/auth/login') &&
+      !path.startsWith('/auth/register') &&
+      !path.startsWith('/auth/google') &&
+      !path.startsWith('/auth/forgot-password') &&
+      !path.startsWith('/auth/reset-password')
+    ) {
       unauthorizedHandler?.();
     }
     const error = (data as { error?: { message?: string; details?: unknown } } | null)?.error;

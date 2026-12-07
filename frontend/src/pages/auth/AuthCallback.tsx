@@ -13,17 +13,19 @@ export default function AuthCallback() {
   const [error, setError] = useState<string | null>(null);
   const ran = useRef(false);
 
-  const credential = (location.state as { credential?: string } | null)?.credential;
-  const role = (location.state as { role?: 'job_seeker' | 'employer' } | null)?.role;
+  const state = location.state as { credential?: string; code?: string; role?: 'job_seeker' | 'employer' } | null;
+  const credential = state?.credential;
+  const code = state?.code;
+  const role = state?.role;
 
   useEffect(() => {
     if (ran.current) return;
     ran.current = true;
-    if (!credential) {
+    if (!code && !credential) {
       setError('Google sign-in did not complete. Please try again.');
       return;
     }
-    exchangeGoogleCredential(credential, role)
+    exchangeGoogleCredential(code ? { code } : { credential: credential as string }, role)
       .then((loggedIn) => {
         if (loggedIn.id === 0) {
           navigate('/auth/complete', { replace: true });
@@ -34,7 +36,7 @@ export default function AuthCallback() {
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : 'Google sign-in failed. Please try again.');
       });
-  }, [credential, role, exchangeGoogleCredential, navigate]);
+  }, [code, credential, role, exchangeGoogleCredential, navigate]);
 
   if (user && !error) {
     return <Navigate to={user.role === 'employer' ? '/employer' : '/dashboard'} replace />;

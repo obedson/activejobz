@@ -58,11 +58,16 @@ export default function Login() {
             />
           </div>
           <div>
-            <label className="label" htmlFor="password">Password</label>
+            <div className="flex items-center justify-between">
+              <label className="label mb-0" htmlFor="password">Password</label>
+              <Link to="/forgot-password" className="text-xs font-medium text-primary hover:text-on-primary-fixed-variant">
+                Forgot password?
+              </Link>
+            </div>
             <input
               id="password"
               type="password"
-              className="input"
+              className="input mt-1.5"
               autoComplete="current-password"
               required
               value={password}

@@ -1,11 +1,13 @@
+import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import type mysql from 'mysql2/promise';
 import { execute, query, transaction } from '../../config/db.js';
 import { env } from '../../config/env.js';
 import { signToken, type AuthUser, type Role } from '../../middleware/auth.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { isEmailConfigured, sendPasswordResetEmail } from '../../utils/mailer.js';
 import { slugify } from '../../utils/sql.js';
-import type { ChangePasswordInput, LoginInput, RegisterInput } from './auth.schemas.js';
+import type { ChangePasswordInput, ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput } from './auth.schemas.js';
 
 export interface SafeUser {
   id: number;
@@ -181,7 +183,6 @@ const SOCIAL_ONLY_MARKERS = new Set(['!', 'google', 'google-oauth', 'oauth']);
 export function hasPassword(row: Pick<UserRow, 'password_hash' | 'auth_provider'>): row is { password_hash: string } {
   const hash = row.password_hash;
   if (!hash) return false;
-  if (row.auth_provider === 'google') return false;
   return !SOCIAL_ONLY_MARKERS.has(hash);
 }
 export async function login(input: LoginInput): Promise<{ user: SafeUser; token: string }> {
@@ -261,11 +262,10 @@ export async function findByEmail(email: string): Promise<SafeUser | null> {
  * linkage is safe and no duplicate account is created.
  */
 export async function linkGoogleAccount(userId: number, googleId: string): Promise<SafeUser> {
-  await execute('UPDATE users SET auth_provider = ?, google_id = ? WHERE id = ?', [
-    'google',
-    googleId,
-    userId,
-  ]);
+  await execute(
+    "UPDATE users SET auth_provider = CASE WHEN password_hash IS NULL THEN 'google' ELSE auth_provider END, google_id = ? WHERE id = ?",
+    [googleId, userId],
+  );
   const user = await getById(userId);
   return user;
 }
@@ -306,4 +306,112 @@ export async function changePassword(userId: number, input: ChangePasswordInput)
 
   const user = toSafeUser(row);
   return signToken(toAuthUser(user));
+}
+
+const FORGOT_PASSWORD_MESSAGE =
+  'If an account with that email exists, a password reset link has been sent.';
+
+interface ResetTokenRow {
+  token_id: number;
+  user_id: number;
+  email: string;
+  is_active: number;
+}
+
+export function hashResetToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+async function findValidResetToken(rawToken: string): Promise<ResetTokenRow> {
+  const tokenHash = hashResetToken(rawToken);
+  const rows = await query<ResetTokenRow>(
+    `SELECT prt.id AS token_id, prt.user_id, u.email, u.is_active
+     FROM password_reset_tokens prt
+     JOIN users u ON u.id = prt.user_id
+     WHERE prt.token_hash = ?
+       AND prt.used_at IS NULL
+       AND prt.expires_at > UTC_TIMESTAMP()
+     LIMIT 1`,
+    [tokenHash],
+  );
+  const row = rows[0];
+  if (!row || Number(row.is_active) !== 1) {
+    throw ApiError.badRequest('This password reset link is invalid or has expired.');
+  }
+  return row;
+}
+
+export async function requestPasswordReset(
+  input: ForgotPasswordInput,
+): Promise<{ message: string; devResetUrl?: string }> {
+  const rows = await query<Pick<UserRow, 'id' | 'email' | 'first_name' | 'is_active'>>(
+    'SELECT id, email, first_name, is_active FROM users WHERE email = ? LIMIT 1',
+    [input.email],
+  );
+  const row = rows[0];
+  if (!row || Number(row.is_active) !== 1) {
+    return { message: FORGOT_PASSWORD_MESSAGE };
+  }
+
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  const tokenHash = hashResetToken(rawToken);
+
+  await transaction(async (conn) => {
+    await conn.execute(
+      'UPDATE password_reset_tokens SET used_at = UTC_TIMESTAMP() WHERE user_id = ? AND used_at IS NULL',
+      [row.id],
+    );
+    await conn.execute(
+      `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
+       VALUES (?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? MINUTE))`,
+      [row.id, tokenHash, env.passwordReset.ttlMinutes],
+    );
+  });
+
+  const baseUrl = env.clientUrl.replace(/\/+$/, '');
+  const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
+  await sendPasswordResetEmail({
+    to: row.email,
+    firstName: row.first_name,
+    resetUrl,
+    ttlMinutes: env.passwordReset.ttlMinutes,
+  });
+
+  if (env.nodeEnv === 'development' && !isEmailConfigured()) {
+    return { message: FORGOT_PASSWORD_MESSAGE, devResetUrl: resetUrl };
+  }
+  return { message: FORGOT_PASSWORD_MESSAGE };
+}
+
+export async function verifyPasswordResetToken(token: string): Promise<{ valid: true }> {
+  await findValidResetToken(token);
+  return { valid: true };
+}
+
+export async function resetPassword(input: ResetPasswordInput): Promise<{ message: string }> {
+  const row = await findValidResetToken(input.token);
+  const hash = await bcrypt.hash(input.newPassword, env.bcryptRounds);
+
+  await transaction(async (conn) => {
+    const [claim] = await conn.execute<mysql.ResultSetHeader>(
+      'UPDATE password_reset_tokens SET used_at = UTC_TIMESTAMP() WHERE id = ? AND used_at IS NULL',
+      [row.token_id],
+    );
+    if (claim.affectedRows !== 1) {
+      throw ApiError.badRequest('This password reset link has already been used.');
+    }
+    await conn.execute(
+      'UPDATE password_reset_tokens SET used_at = UTC_TIMESTAMP() WHERE user_id = ? AND used_at IS NULL',
+      [row.user_id],
+    );
+    await conn.execute('UPDATE users SET password_hash = ? WHERE id = ?', [hash, row.user_id]);
+    await conn.execute(
+      `INSERT INTO user_security_state (user_id, token_valid_after)
+       VALUES (?, UTC_TIMESTAMP())
+       ON DUPLICATE KEY UPDATE token_valid_after = UTC_TIMESTAMP()`,
+      [row.user_id],
+    );
+  });
+
+  return { message: 'Password has been reset. You can now log in with your new password.' };
 }
