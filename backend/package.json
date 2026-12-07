@@ -26,6 +26,7 @@
     "mammoth": "^1.13.1",
     "multer": "^2.5.0",
     "mysql2": "^3.11.3",
+    "nodemailer": "^6.10.1",
     "pdf-parse": "^2.4.5",
     "pdfkit": "^0.15.0",
     "zod": "^3.23.8"
@@ -37,6 +38,7 @@
     "@types/jsonwebtoken": "^9.0.6",
     "@types/multer": "^1.4.12",
     "@types/node": "^20.14.11",
+    "@types/nodemailer": "^6.4.24",
     "@types/pdfkit": "^0.13.4",
     "tsx": "^4.16.2",
     "typescript": "^5.5.3",

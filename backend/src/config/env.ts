@@ -90,8 +90,16 @@ export const env = {
   },
 
   email: {
+    provider: read('EMAIL_PROVIDER', 'resend') as 'resend' | 'smtp',
     resendApiKey: read('RESEND_API_KEY', ''),
     from: read('EMAIL_FROM', 'Active Jobz <noreply@activejobz.com>'),
+    smtp: {
+      host: read('SMTP_HOST', ''),
+      port: readInt('SMTP_PORT', 587),
+      user: read('SMTP_USERNAME', ''),
+      password: read('SMTP_PASSWORD', ''),
+      fromAddress: read('SMTP_FROM_ADDRESS', ''),
+    },
   },
 
   bcryptRounds: readInt('BCRYPT_ROUNDS', 12),

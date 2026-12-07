@@ -370,12 +370,20 @@ export async function requestPasswordReset(
 
   const baseUrl = env.clientUrl.replace(/\/+$/, '');
   const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
-  await sendPasswordResetEmail({
-    to: row.email,
-    firstName: row.first_name,
-    resetUrl,
-    ttlMinutes: env.passwordReset.ttlMinutes,
-  });
+
+  // Always return the same generic message, even if the email provider fails, so
+  // the endpoint cannot be used to enumerate registered addresses.
+  try {
+    await sendPasswordResetEmail({
+      to: row.email,
+      firstName: row.first_name,
+      resetUrl,
+      ttlMinutes: env.passwordReset.ttlMinutes,
+    });
+  } catch (error) {
+    console.error('[auth] Failed to send password reset email:', error instanceof Error ? error.message : error);
+    return { message: FORGOT_PASSWORD_MESSAGE };
+  }
 
   if (env.nodeEnv === 'development' && !isEmailConfigured()) {
     return { message: FORGOT_PASSWORD_MESSAGE, devResetUrl: resetUrl };
