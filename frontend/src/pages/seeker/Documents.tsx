@@ -8,7 +8,7 @@ import ErrorState from '../../components/ErrorState';
 import Icon from '../../components/Icon';
 import PageHeader from '../../components/PageHeader';
 import Spinner from '../../components/Spinner';
-import { api, downloadApiFile, formatApiError } from '../../lib/api';
+import { api, downloadApiFile, formatApiError, putFileWithProgress } from '../../lib/api';
 import { usePageTitle } from '../../lib/useTitle';
 import type { DocumentItem } from '../../lib/types';
 import { formatBytes, formatDate } from '../../lib/utils';
@@ -38,6 +38,7 @@ export default function SeekerDocuments() {
   const [kind, setKind] = useState<DocumentItem['kind']>('cv');
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [confirmDoc, setConfirmDoc] = useState<DocumentItem | null>(null);
   const [previewDoc, setPreviewDoc] = useState<DocumentItem | null>(null);
@@ -60,6 +61,34 @@ export default function SeekerDocuments() {
     void load();
   }, [load]);
 
+  const uploadMultipart = async (selected: File, selectedKind: DocumentItem['kind']): Promise<void> => {
+    const formData = new FormData();
+    formData.append('file', selected);
+    formData.append('kind', selectedKind);
+    await api('/documents', { method: 'POST', formData });
+  };
+
+  const uploadDirect = async (selected: File, selectedKind: DocumentItem['kind']): Promise<void> => {
+    const preset = await api<{ uploadUrl: string; key: string; contentType: string; expiresIn: number }>(
+      '/documents/presign',
+      {
+        method: 'POST',
+        body: { kind: selectedKind, fileName: selected.name, contentType: selected.type, size: selected.size },
+      },
+    );
+    await putFileWithProgress(preset.uploadUrl, selected, preset.contentType, setProgress);
+    await api('/documents/confirm', {
+      method: 'POST',
+      body: {
+        key: preset.key,
+        kind: selectedKind,
+        fileName: selected.name,
+        size: selected.size,
+        contentType: preset.contentType,
+      },
+    });
+  };
+
   const upload = async (event: FormEvent) => {
     event.preventDefault();
     setActionError(null);
@@ -78,11 +107,14 @@ export default function SeekerDocuments() {
     }
 
     setUploading(true);
+    setProgress(0);
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('kind', kind);
-      await api('/documents', { method: 'POST', formData });
+      try {
+        await uploadDirect(file, kind);
+      } catch {
+        setProgress(0);
+        await uploadMultipart(file, kind);
+      }
       setNotice('Document uploaded.');
       setFile(null);
       setKind('cv');
@@ -92,6 +124,7 @@ export default function SeekerDocuments() {
       setActionError(formatApiError(err, 'Upload failed'));
     } finally {
       setUploading(false);
+      setProgress(0);
     }
   };
 
@@ -182,7 +215,7 @@ export default function SeekerDocuments() {
 
             <button type="submit" className="btn-primary w-full" disabled={uploading || !file}>
               <Icon name="cloud_upload" className="text-[18px]" />
-              {uploading ? 'Uploading...' : 'Upload document'}
+              {uploading ? `Uploading... ${progress}%` : 'Upload document'}
             </button>
           </div>
         </form>

@@ -43,6 +43,7 @@ export function formatApiError(err: unknown, fallback = 'Something went wrong'):
     }
     return err.message;
   }
+  if (err instanceof TypeError) return 'Network error. Check your connection and try again.';
   if (err instanceof Error) return err.message;
   return fallback;
 }
@@ -145,4 +146,32 @@ export function buildQuery(params: Record<string, string | number | undefined>):
   }
   const query = search.toString();
   return query ? `?${query}` : '';
+}
+
+export function putFileWithProgress(
+  url: string,
+  file: File,
+  contentType: string,
+  onProgress?: (percent: number) => void,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', url);
+    xhr.setRequestHeader('Content-Type', contentType);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress?.(Math.round((event.loaded / event.total) * 100));
+      }
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve();
+      } else {
+        reject(new ApiError(xhr.status, `Upload failed (${xhr.status})`));
+      }
+    };
+    xhr.onerror = () => reject(new TypeError('Failed to fetch'));
+    xhr.onabort = () => reject(new DOMException('The upload was cancelled', 'AbortError'));
+    xhr.send(file);
+  });
 }

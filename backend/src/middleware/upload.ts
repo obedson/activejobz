@@ -59,3 +59,9 @@ export function verifyFileMagicBytes(buffer: Buffer, mimeType: string): boolean 
   }
   return false;
 }
+
+export function isSupportedFile(mimeType: string, originalName: string): boolean {
+  const extension = path.extname(originalName).toLowerCase();
+  const allowedExtensions = ALLOWED_EXTENSIONS.get(mimeType);
+  return ALLOWED_MIME.has(mimeType) && allowedExtensions !== undefined && allowedExtensions.has(extension);
+}

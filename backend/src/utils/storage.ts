@@ -28,7 +28,7 @@ function localPath(key: string): string {
   return full;
 }
 
-function buildKey(ownerId: number, extension: string): string {
+export function buildDocumentKey(ownerId: number, extension: string): string {
   const unique = `${Date.now()}-${Math.round(Math.random() * 1_000_000)}`;
   const suffix = `${unique}${extension}`;
   return isRemoteStorage() ? `documents/${ownerId}/${suffix}` : suffix;
@@ -40,7 +40,7 @@ export async function putObject(
   extension: string,
   ownerId: number,
 ): Promise<string> {
-  const key = buildKey(ownerId, extension);
+  const key = buildDocumentKey(ownerId, extension);
   if (env.storage.driver === 'supabase') {
     await uploadSupabaseObject(key, buffer, mimeType);
     return key;
@@ -89,4 +89,11 @@ export async function writeGeneratedFile(
   ownerId: number,
 ): Promise<string> {
   return putObject(buffer, 'application/pdf', extension, ownerId);
+}
+
+export function isOwnedDocumentKey(key: string, ownerId: number): boolean {
+  const prefix = "documents/" + ownerId.toString() + "/";
+  if (!key.startsWith(prefix)) return false;
+  const name = key.slice(prefix.length);
+  return name.length > 0 && !name.includes("/");
 }

@@ -1,6 +1,7 @@
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -35,6 +36,23 @@ function getClient(): S3Client {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+export function getR2S3Client(): S3Client {
+  return getClient();
+}
+
+export async function headR2Object(key: string): Promise<{ contentLength: number; contentType: string | undefined }> {
+  try {
+    const output = await getClient().send(new HeadObjectCommand({ Bucket: bucket(), Key: key }));
+    return { contentLength: output.ContentLength ?? 0, contentType: output.ContentType };
+  } catch (error) {
+    const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+    if (status === 404) {
+      throw ApiError.notFound('File is no longer available');
+    }
+    throw new ApiError(502, `Storage head failed: ${errorMessage(error)}`);
+  }
 }
 
 export async function uploadR2Object(key: string, buffer: Buffer, contentType: string): Promise<void> {

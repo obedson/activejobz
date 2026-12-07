@@ -1,11 +1,14 @@
 import path from 'node:path';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { verifyFileMagicBytes } from '../../middleware/upload.js';
+import { env } from '../../config/env.js';
+import { isSupportedFile, verifyFileMagicBytes } from '../../middleware/upload.js';
 import { validate } from '../../middleware/validate.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
-import { deleteObject, getObject, putObject } from '../../utils/storage.js';
+import { deleteObject, getObject, isOwnedDocumentKey, putObject } from '../../utils/storage.js';
+import { headR2Object } from '../../utils/r2Storage.js';
+import { isDirectUploadEnabled, presignDocumentUpload } from '../../utils/presign.js';
 import { idParamSchema } from '../profile/profile.schemas.js';
 import type { UploadedFile } from './documents.service.js';
 import {
@@ -16,8 +19,10 @@ import {
   setPrimaryCv,
 } from './documents.service.js';
 
+const KIND_VALUES = ['cv', 'cover_letter', 'certificate', 'portfolio', 'other'] as const;
+
 const uploadSchema = z.object({
-  kind: z.enum(['cv', 'cover_letter', 'certificate', 'portfolio', 'other']).default('cv'),
+  kind: z.enum(KIND_VALUES).default('cv'),
 });
 
 const owner = (req: Request): number => req.user!.id;
@@ -87,3 +92,69 @@ export const remove = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export { validate, idParamSchema };
+
+const presignSchema = z.object({
+  kind: z.enum(KIND_VALUES).default('cv'),
+  fileName: z.string().min(1).max(255),
+  contentType: z.string().min(1).max(255),
+  size: z.number().int().positive(),
+});
+
+const confirmSchema = z.object({
+  key: z.string().min(1).max(512),
+  kind: z.enum(KIND_VALUES).default('cv'),
+  fileName: z.string().min(1).max(255),
+  size: z.number().int().positive(),
+  contentType: z.string().min(1).max(255),
+});
+
+function maxUploadBytes(): number {
+  return env.upload.maxMb * 1024 * 1024;
+}
+
+function assertSupportedUpload(fileName: string, contentType: string): void {
+  if (!isSupportedFile(contentType, fileName)) {
+    throw ApiError.badRequest('Unsupported file type or extension. Use PDF, DOC, DOCX, PNG or JPG.');
+  }
+}
+
+export const presign = asyncHandler(async (req: Request, res: Response) => {
+  const { kind, fileName, contentType, size } = presignSchema.parse(req.body);
+  assertSupportedUpload(fileName, contentType);
+  if (size > maxUploadBytes()) {
+    throw ApiError.badRequest('File exceeds the maximum allowed size');
+  }
+  if (!isDirectUploadEnabled()) {
+    throw ApiError.badRequest('Direct upload is not configured');
+  }
+  const extension = path.extname(fileName).toLowerCase();
+  const { uploadUrl, key, expiresIn } = await presignDocumentUpload(owner(req), contentType, extension);
+  res.json({ uploadUrl, key, contentType, expiresIn });
+});
+
+export const confirmDocument = asyncHandler(async (req: Request, res: Response) => {
+  const { key, kind, fileName, size, contentType } = confirmSchema.parse(req.body);
+  const userId = owner(req);
+  if (!isOwnedDocumentKey(key, userId)) {
+    throw ApiError.badRequest('Invalid document key');
+  }
+  assertSupportedUpload(fileName, contentType);
+  if (size > maxUploadBytes()) {
+    throw ApiError.badRequest('File exceeds the maximum allowed size');
+  }
+  let contentLength = 0;
+  try {
+    contentLength = (await headR2Object(key)).contentLength;
+  } catch (error) {
+    throw ApiError.badRequest('Upload session expired or file missing. Please try again.');
+  }
+  if (contentLength !== size) {
+    throw ApiError.badRequest('Uploaded file does not match the declared size');
+  }
+  const document = await createDocument(
+    userId,
+    { originalname: fileName, size, mimetype: contentType, key },
+    kind,
+  );
+  res.status(201).json({ document });
+});
