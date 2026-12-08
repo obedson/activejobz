@@ -2,7 +2,7 @@ import path from 'node:path';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
-import { isSupportedFile, verifyFileMagicBytes } from '../../middleware/upload.js';
+import { resolveMimeType, verifyFileMagicBytes } from '../../middleware/upload.js';
 import { validate } from '../../middleware/validate.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
@@ -96,7 +96,7 @@ export { validate, idParamSchema };
 const presignSchema = z.object({
   kind: z.enum(KIND_VALUES).default('cv'),
   fileName: z.string().min(1).max(255),
-  contentType: z.string().min(1).max(255),
+  contentType: z.string().max(255).optional().default(''),
   size: z.number().int().positive(),
 });
 
@@ -105,22 +105,24 @@ const confirmSchema = z.object({
   kind: z.enum(KIND_VALUES).default('cv'),
   fileName: z.string().min(1).max(255),
   size: z.number().int().positive(),
-  contentType: z.string().min(1).max(255),
+  contentType: z.string().max(255).optional().default(''),
 });
 
 function maxUploadBytes(): number {
   return env.upload.maxMb * 1024 * 1024;
 }
 
-function assertSupportedUpload(fileName: string, contentType: string): void {
-  if (!isSupportedFile(contentType, fileName)) {
+function resolveSupportedUpload(fileName: string, contentType: string): string {
+  const resolved = resolveMimeType(contentType, fileName);
+  if (!resolved) {
     throw ApiError.badRequest('Unsupported file type or extension. Use PDF, DOC, DOCX, PNG or JPG.');
   }
+  return resolved;
 }
 
 export const presign = asyncHandler(async (req: Request, res: Response) => {
   const { kind, fileName, contentType, size } = presignSchema.parse(req.body);
-  assertSupportedUpload(fileName, contentType);
+  const resolvedContentType = resolveSupportedUpload(fileName, contentType);
   if (size > maxUploadBytes()) {
     throw ApiError.badRequest('File exceeds the maximum allowed size');
   }
@@ -128,8 +130,8 @@ export const presign = asyncHandler(async (req: Request, res: Response) => {
     throw ApiError.badRequest('Direct upload is not configured');
   }
   const extension = path.extname(fileName).toLowerCase();
-  const { uploadUrl, key, expiresIn } = await presignDocumentUpload(owner(req), contentType, extension);
-  res.json({ uploadUrl, key, contentType, expiresIn });
+  const { uploadUrl, key, expiresIn } = await presignDocumentUpload(owner(req), resolvedContentType, extension);
+  res.json({ uploadUrl, key, contentType: resolvedContentType, expiresIn });
 });
 
 export const confirmDocument = asyncHandler(async (req: Request, res: Response) => {
@@ -138,7 +140,7 @@ export const confirmDocument = asyncHandler(async (req: Request, res: Response) 
   if (!isOwnedDocumentKey(key, userId)) {
     throw ApiError.badRequest('Invalid document key');
   }
-  assertSupportedUpload(fileName, contentType);
+  const resolvedContentType = resolveSupportedUpload(fileName, contentType);
   if (size > maxUploadBytes()) {
     throw ApiError.badRequest('File exceeds the maximum allowed size');
   }
@@ -153,7 +155,7 @@ export const confirmDocument = asyncHandler(async (req: Request, res: Response) 
   }
   const document = await createDocument(
     userId,
-    { originalname: fileName, size, mimetype: contentType, key },
+    { originalname: fileName, size, mimetype: resolvedContentType, key },
     kind,
   );
   res.status(201).json({ document });

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { verifyFileMagicBytes } from '../src/middleware/upload.js';
+import { isSupportedFile, resolveMimeType, verifyFileMagicBytes } from '../src/middleware/upload.js';
 import { deleteObject, getObject, putObject, uploadDir } from '../src/utils/storage.js';
 
 describe('storage adapter (local driver)', () => {
@@ -58,5 +58,24 @@ describe('verifyFileMagicBytes', () => {
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       ),
     ).toBe(true);
+  });
+});
+
+describe('resolveMimeType', () => {
+  it('infers canonical MIME type when mobile browsers report empty or generic types', () => {
+    const docxMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    expect(resolveMimeType('', 'Enugu_Staff_CV.docx')).toBe(docxMime);
+    expect(resolveMimeType('application/octet-stream', 'Enugu_Staff_CV.docx')).toBe(docxMime);
+    expect(resolveMimeType('application/zip', 'Enugu_Staff_CV.docx')).toBe(docxMime);
+    expect(resolveMimeType('', 'resume.pdf')).toBe('application/pdf');
+    expect(resolveMimeType('image/jpg', 'photo.jpg')).toBe('image/jpeg');
+    expect(isSupportedFile('', 'Enugu_Staff_CV.docx')).toBe(true);
+  });
+
+  it('rejects unsupported extensions and mismatched MIME types', () => {
+    expect(resolveMimeType('', 'script.exe')).toBeNull();
+    expect(resolveMimeType('image/png', 'resume.pdf')).toBeNull();
+    expect(resolveMimeType('application/pdf', 'malware.docx')).toBeNull();
+    expect(isSupportedFile('image/png', 'resume.pdf')).toBe(false);
   });
 });

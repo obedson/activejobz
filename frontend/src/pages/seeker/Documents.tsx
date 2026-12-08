@@ -8,7 +8,7 @@ import ErrorState from '../../components/ErrorState';
 import Icon from '../../components/Icon';
 import PageHeader from '../../components/PageHeader';
 import Spinner from '../../components/Spinner';
-import { api, downloadApiFile, formatApiError, putFileWithProgress } from '../../lib/api';
+import { ApiError, api, downloadApiFile, formatApiError, putFileWithProgress } from '../../lib/api';
 import { usePageTitle } from '../../lib/useTitle';
 import type { DocumentItem } from '../../lib/types';
 import { formatBytes, formatDate } from '../../lib/utils';
@@ -27,6 +27,50 @@ const KIND_LABELS: Record<DocumentItem['kind'], string> = {
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED_EXT_RE = /\.(pdf|doc|docx|png|jpe?g)$/i;
+
+const EXTENSION_MIME: Record<string, string> = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+};
+
+function resolveUploadMimeType(file: File): string {
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+  const canonical = EXTENSION_MIME[ext];
+  const raw = file.type.trim().toLowerCase().split(';')[0] ?? '';
+  if (!canonical) return raw || 'application/octet-stream';
+  if (
+    raw === '' ||
+    raw === 'application/octet-stream' ||
+    raw === 'binary/octet-stream' ||
+    raw === canonical ||
+    ((ext === 'jpg' || ext === 'jpeg') && raw === 'image/jpg') ||
+    (ext === 'docx' && (raw === 'application/zip' || raw === 'application/x-zip-compressed'))
+  ) {
+    return canonical;
+  }
+  return raw;
+}
+
+async function materializeFile(selected: File): Promise<File> {
+  const resolvedType = resolveUploadMimeType(selected);
+  try {
+    // Snapshot Android content:// URIs into memory before XHR/fetch so the
+    // upload cannot fail mid-stream with net::ERR_UPLOAD_FILE_CHANGED.
+    const buffer = await selected.arrayBuffer();
+    return new File([buffer], selected.name, {
+      type: resolvedType,
+      lastModified: selected.lastModified,
+    });
+  } catch {
+    throw new Error(
+      'Could not read the selected file from your device. Save it to Downloads and select it again.',
+    );
+  }
+}
 
 export default function SeekerDocuments() {
   usePageTitle('Documents');
@@ -101,6 +145,10 @@ export default function SeekerDocuments() {
       setActionError('Unsupported file extension. Upload PDF, DOC, DOCX, PNG or JPG.');
       return;
     }
+    if (file.size === 0) {
+      setActionError('The selected file is empty.');
+      return;
+    }
     if (file.size > MAX_BYTES) {
       setActionError('File exceeds the 10 MB size limit.');
       return;
@@ -109,11 +157,19 @@ export default function SeekerDocuments() {
     setUploading(true);
     setProgress(0);
     try {
+      const readyFile = await materializeFile(file);
       try {
-        await uploadDirect(file, kind);
-      } catch {
+        await uploadDirect(readyFile, kind);
+      } catch (directErr) {
+        const shouldFallback =
+          !(directErr instanceof ApiError) ||
+          directErr.status >= 500 ||
+          directErr.message.toLowerCase().includes('not configured');
+        if (!shouldFallback) {
+          throw directErr;
+        }
         setProgress(0);
-        await uploadMultipart(file, kind);
+        await uploadMultipart(readyFile, kind);
       }
       setNotice('Document uploaded.');
       setFile(null);
@@ -215,7 +271,7 @@ export default function SeekerDocuments() {
 
             <button type="submit" className="btn-primary w-full" disabled={uploading || !file}>
               <Icon name="cloud_upload" className="text-[18px]" />
-              {uploading ? `Uploading... ${progress}%` : 'Upload document'}
+              {uploading ? (progress > 0 ? `Uploading... ${progress}%` : 'Uploading...') : 'Upload document'}
             </button>
           </div>
         </form>

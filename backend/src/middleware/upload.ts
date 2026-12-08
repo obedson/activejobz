@@ -3,32 +3,57 @@ import multer from 'multer';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
 
-const ALLOWED_MIME = new Set([
-  'application/pdf',
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'image/png',
-  'image/jpeg',
+const EXTENSION_TO_MIME: Record<string, string> = {
+  '.pdf': 'application/pdf',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+};
+
+const GENERIC_UPLOAD_MIME = new Set([
+  '',
+  'application/octet-stream',
+  'binary/octet-stream',
 ]);
 
-const ALLOWED_EXTENSIONS = new Map<string, Set<string>>([
-  ['application/pdf', new Set(['.pdf'])],
-  ['application/msword', new Set(['.doc'])],
-  ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', new Set(['.docx'])],
-  ['image/png', new Set(['.png'])],
-  ['image/jpeg', new Set(['.jpg', '.jpeg'])],
-]);
+/**
+ * Resolves a browser-supplied MIME type and filename to a canonical allowed MIME type.
+ * Mobile browsers and Android file providers often report "" or "application/octet-stream"
+ * for .docx/.pdf files; magic bytes are still verified separately for multipart uploads.
+ */
+export function resolveMimeType(mimeType: string, originalName: string): string | null {
+  const normalized = mimeType.trim().toLowerCase().split(';')[0] ?? '';
+  const extension = path.extname(originalName).toLowerCase();
+  const canonical = EXTENSION_TO_MIME[extension];
+  if (!canonical) return null;
+
+  if (normalized === canonical || GENERIC_UPLOAD_MIME.has(normalized)) {
+    return canonical;
+  }
+  if ((extension === '.jpg' || extension === '.jpeg') && normalized === 'image/jpg') {
+    return 'image/jpeg';
+  }
+  if (
+    extension === '.docx' &&
+    (normalized === 'application/zip' || normalized === 'application/x-zip-compressed')
+  ) {
+    return canonical;
+  }
+  return null;
+}
 
 export const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: env.upload.maxMb * 1024 * 1024, files: 1 },
   fileFilter: (_req, file, callback) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    const allowedExts = ALLOWED_EXTENSIONS.get(file.mimetype);
-    if (!ALLOWED_MIME.has(file.mimetype) || !allowedExts || !allowedExts.has(ext)) {
+    const resolved = resolveMimeType(file.mimetype, file.originalname);
+    if (!resolved) {
       callback(ApiError.badRequest('Unsupported file type or extension. Use PDF, DOC, DOCX, PNG or JPG.'));
       return;
     }
+    file.mimetype = resolved;
     callback(null, true);
   },
 });
@@ -61,7 +86,5 @@ export function verifyFileMagicBytes(buffer: Buffer, mimeType: string): boolean 
 }
 
 export function isSupportedFile(mimeType: string, originalName: string): boolean {
-  const extension = path.extname(originalName).toLowerCase();
-  const allowedExtensions = ALLOWED_EXTENSIONS.get(mimeType);
-  return ALLOWED_MIME.has(mimeType) && allowedExtensions !== undefined && allowedExtensions.has(extension);
+  return resolveMimeType(mimeType, originalName) !== null;
 }
