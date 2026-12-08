@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import { downloadApiFile, fetchApiBlob, formatApiError } from '../lib/api';
 import type { DocumentItem } from '../lib/types';
 import { formatBytes } from '../lib/utils';
 import Icon from './Icon';
+import PdfViewer from './PdfViewer';
 import Spinner from './Spinner';
 
 interface DocumentPreviewModalProps {
@@ -22,6 +24,7 @@ function previewKind(document: DocumentItem): PreviewKind {
 
 export default function DocumentPreviewModal({ document, onClose }: DocumentPreviewModalProps) {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,29 +32,63 @@ export default function DocumentPreviewModal({ document, onClose }: DocumentPrev
   const canRender = kind === 'pdf' || kind === 'image';
 
   useEffect(() => {
-    if (!document || !canRender) return;
+    if (!document || !canRender) {
+      setBlobUrl(null);
+      setPdfDoc(null);
+      setError(null);
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     let objectUrl: string | null = null;
+    let loadingTask: PDFDocumentLoadingTask | null = null;
+
     setLoading(true);
     setError(null);
     setBlobUrl(null);
+    setPdfDoc(null);
+
     void (async () => {
       try {
         const blob = await fetchApiBlob(`/documents/${document.id}/download`, 'Preview failed');
         if (cancelled) return;
-        objectUrl = URL.createObjectURL(blob);
-        setBlobUrl(objectUrl);
+
+        if (kind === 'pdf') {
+          const [pdfjs, { default: workerSrc }, buffer] = await Promise.all([
+            import('pdfjs-dist'),
+            import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+            blob.arrayBuffer(),
+          ]);
+          if (cancelled) return;
+
+          if (!pdfjs.GlobalWorkerOptions.workerSrc) {
+            pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
+          }
+
+          loadingTask = pdfjs.getDocument({ data: new Uint8Array(buffer) });
+          const loadedPdf = await loadingTask.promise;
+          if (cancelled) {
+            void loadingTask.destroy();
+            return;
+          }
+          setPdfDoc(loadedPdf);
+        } else {
+          objectUrl = URL.createObjectURL(blob);
+          setBlobUrl(objectUrl);
+        }
       } catch (err) {
         if (!cancelled) setError(formatApiError(err, 'Could not load the document'));
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
+
     return () => {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
+      if (loadingTask) void loadingTask.destroy();
     };
-  }, [document, canRender]);
+  }, [document, kind, canRender]);
 
   useEffect(() => {
     if (!document) return;
@@ -122,12 +159,8 @@ export default function DocumentPreviewModal({ document, onClose }: DocumentPrev
                 Word documents cannot be rendered in the browser. Download the file to open it in a word processor.
               </p>
             </div>
-          ) : kind === 'pdf' && blobUrl ? (
-            <iframe
-              src={blobUrl}
-              title={document.file_name}
-              className="h-[72vh] w-full bg-white"
-            />
+          ) : kind === 'pdf' && pdfDoc ? (
+            <PdfViewer pdfDoc={pdfDoc} fileName={document.file_name} />
           ) : kind === 'image' && blobUrl ? (
             <div className="flex h-[72vh] items-center justify-center overflow-auto p-4">
               <img src={blobUrl} alt={document.file_name} className="max-h-full max-w-full object-contain" />
