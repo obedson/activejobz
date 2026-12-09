@@ -139,9 +139,9 @@ Seeded by `npm run seed` (password `Demo@1234`):
 
 ## Testing & Verification
 
+- [docs/testing.md](docs/testing.md) — how to run the automated suite and smoke-test the API with curl
 - `cd backend && npm ci && npm run typecheck && npm run build && npm test`
 - `cd frontend && npm ci && npm run typecheck && npm run build`
-- `tests/activejobz.postman_collection.json` covers the complete API. Set `baseUrl` and run Login requests to populate `seekerToken` and `employerToken`.
 
 ## Deployment & Scheduled Sync (Render)
 
@@ -151,8 +151,8 @@ Seeded by `npm run seed` (password `Demo@1234`):
 
 ## Documentation
 
-- [AUDIT.md](AUDIT.md) — Alignment, bug & security audit
 - [docs/proposal.md](docs/proposal.md) — Problem, objectives, users, scope
 - [docs/wireframes.md](docs/wireframes.md) — Screen designs and user journeys
 - [docs/database-schema.md](docs/database-schema.md) — Tables, keys, relationships
 - [docs/api-endpoints.md](docs/api-endpoints.md) — API reference
+- [docs/testing.md](docs/testing.md) — How to test the API backend

@@ -83,3 +83,7 @@ htmlcov/
 
 # Legacy build artifacts
 legacy/**/*.pyc
+# Local-only: legacy ActivCV codebase, root Postman collection and audit notes
+/legacy/
+/tests/
+/AUDIT.md
