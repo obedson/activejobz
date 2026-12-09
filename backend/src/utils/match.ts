@@ -6,6 +6,7 @@ export interface MatchProfile {
   location: string | null;
   certifications?: string[];
   education?: Array<{ institution?: string | null; fieldOfStudy?: string | null; degree?: string | null }>;
+  cvText?: string | null;
 }
 
 export interface MatchJob {
@@ -51,11 +52,29 @@ function clamp01(value: number): number {
 }
 
 
+function extractYearsExperienceFromText(text: string): number | null {
+  const patterns = [
+    /\b(\d{1,2})\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:[\w/+.-]+\s+){0,3}experience\b/gi,
+    /\bexperience\s*[:\-]?\s*(\d{1,2})\+?\s*(?:years?|yrs?)\b/gi,
+  ];
+  let best: number | null = null;
+  for (const pattern of patterns) {
+    for (const match of text.matchAll(pattern)) {
+      const years = Number.parseInt(match[1] ?? '', 10);
+      if (Number.isFinite(years) && years > 0 && years <= 45) {
+        best = best === null ? years : Math.max(best, years);
+      }
+    }
+  }
+  return best;
+}
+
 export function computeMatch(profile: MatchProfile, job: MatchJob): MatchOutput {
   const jobText = `${job.title} ${job.description} ${job.requirements ?? ''}`;
   const jobTokens = new Set(tokens(jobText));
 
-  const profileText = `${profile.headline ?? ''} ${profile.summary ?? ''} ${profile.skills.join(' ')}`;
+  const cvText = profile.cvText?.trim() ?? '';
+  const profileText = `${profile.headline ?? ''} ${profile.summary ?? ''} ${profile.skills.join(' ')} ${cvText}`;
   const profileTokens = new Set(tokens(profileText));
 
   const skillMatches = profile.skills.filter((skill) => jobTokens.has(skill.toLowerCase()));
@@ -65,17 +84,17 @@ export function computeMatch(profile: MatchProfile, job: MatchJob): MatchOutput 
   const certificationTokens = new Set(tokens(certificationText));
   const certificationMatches = [...jobTokens].filter((token) => certificationTokens.has(token)).slice(0, 5);
 
-  const educationTokens = new Set(
-    (profile.education ?? []).flatMap((entry) =>
+  const educationTokens = new Set([
+    ...(profile.education ?? []).flatMap((entry) =>
       tokens(
         [entry.institution, entry.fieldOfStudy, entry.degree].filter(Boolean).join(' '),
       ),
     ),
-  );
+  ]);
   const educationMatches = [...jobTokens].filter((token) => educationTokens.has(token)).slice(0, 5);
 
   const titleWords = new Set(tokens(job.title));
-  const headlineWords = new Set(tokens(profile.headline ?? ''));
+  const headlineWords = new Set(tokens(profile.headline || cvText));
   const overlap = [...titleWords].filter((word) => headlineWords.has(word)).length;
   const titleSimilarity = titleWords.size > 0 ? Math.min(1, overlap / titleWords.size) : 0;
 
@@ -83,9 +102,10 @@ export function computeMatch(profile: MatchProfile, job: MatchJob): MatchOutput 
     profile.location && job.location && profile.location.toLowerCase() === job.location.toLowerCase(),
   );
 
+  const yearsExperience = profile.yearsExperience ?? (cvText ? extractYearsExperienceFromText(cvText) : null);
   const experienceMatches: string[] = [];
-  if (profile.yearsExperience && profile.yearsExperience >= 3) {
-    experienceMatches.push(`${profile.yearsExperience} years of experience`);
+  if (yearsExperience && yearsExperience >= 3) {
+    experienceMatches.push(`${yearsExperience} years of experience`);
   }
 
   const score = clamp01(
@@ -93,7 +113,7 @@ export function computeMatch(profile: MatchProfile, job: MatchJob): MatchOutput 
       keywords.length * 0.04 +
       titleSimilarity * 0.2 +
       (locationMatch ? 0.12 : 0) +
-      (profile.yearsExperience ? Math.min(0.18, profile.yearsExperience * 0.025) : 0) +
+      (yearsExperience ? Math.min(0.18, yearsExperience * 0.025) : 0) +
       Math.min(0.12, certificationMatches.length * 0.04) +
       Math.min(0.08, educationMatches.length * 0.03),
   );

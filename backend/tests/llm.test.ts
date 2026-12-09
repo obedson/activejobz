@@ -108,4 +108,54 @@ describe('llm utils', () => {
     const { generateText } = await import('../src/utils/llm.js');
     await expect(generateText('hello')).rejects.toThrow(/429/);
   });
+
+  it('extracts JSON cleanly when trailing prose contains curly braces', async () => {
+    vi.resetModules();
+    vi.stubEnv('LLM_PROVIDER', 'longcat');
+    vi.stubEnv('LLM_API_KEY', 'test-key');
+    vi.stubEnv('LLM_BASE_URL', 'https://example.test/v1');
+    vi.stubEnv('LLM_MODEL', 'test-model');
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: '{"title": "Frontend {React} Engineer", "ok": true}\nNote: {see above}' } }],
+      }),
+      text: async () => '',
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { generateJson } = await import('../src/utils/llm.js');
+    await expect(generateJson<{ title: string; ok: boolean }>('extract')).resolves.toEqual({
+      title: 'Frontend {React} Engineer',
+      ok: true,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries generateJson when the first response is truncated or malformed JSON', async () => {
+    vi.resetModules();
+    vi.stubEnv('LLM_PROVIDER', 'longcat');
+    vi.stubEnv('LLM_API_KEY', 'test-key');
+    vi.stubEnv('LLM_BASE_URL', 'https://example.test/v1');
+    vi.stubEnv('LLM_MODEL', 'test-model');
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: '{"summary": "cut off' }, finish_reason: 'length' }] }),
+        text: async () => '',
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: '{"summary": "complete"}' }, finish_reason: 'stop' }] }),
+        text: async () => '',
+      });
+    vi.stubGlobal('fetch', fetchMock);
+    const { generateJson } = await import('../src/utils/llm.js');
+    await expect(generateJson<{ summary: string }>('tailor', { maxTokens: 1000 })).resolves.toEqual({
+      summary: 'complete',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const secondBody = JSON.parse(String(fetchMock.mock.calls[1][1]?.body));
+    expect(secondBody.max_tokens).toBe(1500);
+  });
 });

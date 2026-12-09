@@ -140,7 +140,7 @@ async function requestCompletionWithRetry(
         return result;
       }
       if (truncated) {
-        currentMaxTokens = Math.min(Math.ceil(currentMaxTokens * 1.5), 4096);
+        currentMaxTokens = Math.min(Math.ceil(currentMaxTokens * 1.5), 8192);
       }
       lastError = new ApiError(
         502,
@@ -159,11 +159,67 @@ async function requestCompletionWithRetry(
   throw new ApiError(502, 'LLM request failed after retries');
 }
 
-export async function generateJson<T>(prompt: string, options: LlmOptions = {}): Promise<T> {
-  const raw = await generateText(prompt, {
-    ...options,
-    system: `${options.system ?? ''}\nRespond with a single valid JSON object and no extra text.`.trim(),
-  });
+function findBalancedJsonObject(raw: string): string | null {
+  const start = raw.indexOf('{');
+  if (start === -1) return null;
+
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+
+  for (let i = start; i < raw.length; i += 1) {
+    const ch = raw[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === '{') {
+      depth += 1;
+    } else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        return raw.slice(start, i + 1);
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Extracts and parses a JSON object from raw LLM text, handling markdown fences
+ * and surrounding prose.
+ */
+export function extractJsonObject<T>(raw: string): T {
+  const fencedMatches = [...raw.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)];
+  for (const match of fencedMatches) {
+    const candidate = match[1]?.trim();
+    if (!candidate) continue;
+    try {
+      return JSON.parse(candidate) as T;
+    } catch {
+      // Try next block or fall back to brace extraction.
+    }
+  }
+
+  const balanced = findBalancedJsonObject(raw);
+  if (balanced) {
+    try {
+      return JSON.parse(balanced) as T;
+    } catch {
+      // Fall through to full-span error handling.
+    }
+  }
+
   const start = raw.indexOf('{');
   const end = raw.lastIndexOf('}');
   if (start === -1 || end === -1 || end <= start) {
@@ -174,4 +230,44 @@ export async function generateJson<T>(prompt: string, options: LlmOptions = {}):
   } catch {
     throw new ApiError(502, 'LLM returned malformed JSON');
   }
+}
+
+export async function generateJson<T>(
+  prompt: string,
+  options: LlmOptions = {},
+  attempts = 2,
+): Promise<T> {
+  const jsonOptions: LlmOptions = {
+    ...options,
+    system: `${options.system ?? ''}\nRespond with a single valid JSON object and no extra text.`.trim(),
+  };
+
+  let lastError: unknown = null;
+  let currentMaxTokens = jsonOptions.maxTokens ?? 2000;
+
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const result = await requestCompletion(prompt, {
+        ...jsonOptions,
+        maxTokens: currentMaxTokens,
+      });
+      if (result.finishReason === 'length') {
+        currentMaxTokens = Math.min(Math.ceil(currentMaxTokens * 1.5), 8192);
+        lastError = new ApiError(502, 'LLM response was truncated before completion');
+        continue;
+      }
+      if (!result.content.trim()) {
+        lastError = new ApiError(502, 'LLM returned an empty response');
+        continue;
+      }
+      return extractJsonObject<T>(result.content);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  if (lastError instanceof ApiError) {
+    throw lastError;
+  }
+  throw new ApiError(502, 'LLM JSON request failed after retries');
 }

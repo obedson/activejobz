@@ -17,20 +17,20 @@ export const coverLetterSchema = z.object({
 });
 
 const tailoredCvSchema = z.object({
-  headline: z.string().optional().default(''),
-  summary: z.string().optional().default(''),
-  skills: z.array(z.string()).optional().default([]),
+  headline: z.string().default(''),
+  summary: z.string().default(''),
+  skills: z.array(z.string()).default([]),
   experience: z
     .array(
       z.object({
         title: z.string().default('Role'),
         company: z.string().optional(),
+        location: z.string().optional(),
         startDate: z.string().optional(),
         endDate: z.string().optional(),
         description: z.string().optional(),
       }),
     )
-    .optional()
     .default([]),
   education: z
     .array(
@@ -42,7 +42,6 @@ const tailoredCvSchema = z.object({
         endDate: z.string().optional(),
       }),
     )
-    .optional()
     .default([]),
   certifications: z
     .array(
@@ -51,13 +50,216 @@ const tailoredCvSchema = z.object({
         issuingOrganization: z.string().optional(),
       }),
     )
-    .optional()
     .default([]),
 });
 
+export type TailoredCv = z.infer<typeof tailoredCvSchema>;
+
+const CV_TOP_LEVEL_KEYS = ['headline', 'summary', 'skills', 'experience', 'education', 'certifications'] as const;
+const CV_WRAPPER_KEYS = ['cv', 'tailoredCv', 'tailored_cv', 'resume', 'data', 'result'] as const;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function pickFirst(obj: Record<string, unknown>, keys: readonly string[]): unknown {
+  for (const key of keys) {
+    if (key in obj && obj[key] !== undefined) {
+      return obj[key];
+    }
+  }
+  return undefined;
+}
+
+function toOptionalString(value: unknown): unknown {
+  if (value === null || value === undefined) return undefined;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed ? trimmed : undefined;
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return String(value);
+  }
+  return value;
+}
+
+function toRequiredString(value: unknown, fallback: string): unknown {
+  if (value === null || value === undefined) return fallback;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed || fallback;
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return String(value);
+  }
+  return value;
+}
+
+function toDescriptionString(value: unknown): unknown {
+  if (value === null || value === undefined) return undefined;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed ? trimmed : undefined;
+  }
+  if (Array.isArray(value)) {
+    const lines = value
+      .map((entry) => {
+        if (typeof entry === 'string') return entry.trim();
+        if (isPlainObject(entry)) {
+          const text = pickFirst(entry, ['text', 'point', 'bullet', 'description']);
+          return typeof text === 'string' ? text.trim() : '';
+        }
+        return '';
+      })
+      .filter(Boolean)
+      .map((line) => (/^[-•*]/.test(line) ? line : `- ${line}`));
+    return lines.length > 0 ? lines.join('\n') : undefined;
+  }
+  return value;
+}
+
+function toSkillsArray(value: unknown): unknown {
+  if (value === null || value === undefined) return [];
+  const rawList: string[] = [];
+  if (typeof value === 'string') {
+    rawList.push(...value.split(/[,;\n]/));
+  } else if (Array.isArray(value)) {
+    for (const item of value) {
+      if (typeof item === 'string') {
+        rawList.push(item);
+      } else if (isPlainObject(item)) {
+        const name = pickFirst(item, ['name', 'skill', 'title']);
+        if (typeof name === 'string') {
+          rawList.push(name);
+        } else {
+          return value;
+        }
+      } else {
+        return value;
+      }
+    }
+  } else {
+    return value;
+  }
+
+  const seen = new Set<string>();
+  const deduped: string[] = [];
+  for (const item of rawList) {
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    deduped.push(trimmed);
+  }
+  return deduped;
+}
+
+function normalizeSectionArray(value: unknown, mapItem: (item: unknown) => unknown): unknown {
+  if (value === null || value === undefined) return [];
+  if (!Array.isArray(value)) return value;
+  return value
+    .filter((item) => item !== null && item !== undefined && (typeof item !== 'string' || item.trim() !== ''))
+    .map(mapItem);
+}
+
+function unwrapCvObject(raw: unknown): Record<string, unknown> | null {
+  if (!isPlainObject(raw)) return null;
+  if (CV_TOP_LEVEL_KEYS.some((key) => key in raw)) {
+    return raw;
+  }
+  for (const wrapper of CV_WRAPPER_KEYS) {
+    const inner = raw[wrapper];
+    if (isPlainObject(inner) && CV_TOP_LEVEL_KEYS.some((key) => key in inner)) {
+      return inner;
+    }
+  }
+  return null;
+}
+
+function tryParseTailoredCv(
+  raw: unknown,
+): { ok: true; data: TailoredCv } | { ok: false; issues: unknown } {
+  const source = unwrapCvObject(raw);
+  if (!source) {
+    return { ok: false, issues: [{ message: 'Missing top-level CV fields' }] };
+  }
+
+  const normalized = {
+    headline: toRequiredString(source.headline, ''),
+    summary: toRequiredString(source.summary, ''),
+    skills: toSkillsArray(source.skills),
+    experience: normalizeSectionArray(source.experience, (item) => {
+      if (!isPlainObject(item)) return item;
+      return {
+        title: toRequiredString(pickFirst(item, ['title', 'role', 'position', 'jobTitle']), 'Role'),
+        company: toOptionalString(pickFirst(item, ['company', 'organization', 'employer'])),
+        location: toOptionalString(item.location),
+        startDate: toOptionalString(pickFirst(item, ['startDate', 'start_date', 'from'])),
+        endDate: toOptionalString(pickFirst(item, ['endDate', 'end_date', 'to'])),
+        description: toDescriptionString(
+          pickFirst(item, ['description', 'responsibilities', 'highlights', 'bullets', 'achievements']),
+        ),
+      };
+    }),
+    education: normalizeSectionArray(source.education, (item) => {
+      if (!isPlainObject(item)) return item;
+      return {
+        institution: toRequiredString(pickFirst(item, ['institution', 'school', 'university']), 'Institution'),
+        degree: toOptionalString(item.degree),
+        fieldOfStudy: toOptionalString(pickFirst(item, ['fieldOfStudy', 'field_of_study', 'major'])),
+        startDate: toOptionalString(pickFirst(item, ['startDate', 'start_date', 'from'])),
+        endDate: toOptionalString(pickFirst(item, ['endDate', 'end_date', 'to', 'graduationYear'])),
+      };
+    }),
+    certifications: normalizeSectionArray(source.certifications, (item) => {
+      if (typeof item === 'string') {
+        return { name: item.trim() };
+      }
+      if (!isPlainObject(item)) return item;
+      return {
+        name: toRequiredString(pickFirst(item, ['name', 'title']), 'Certification'),
+        issuingOrganization: toOptionalString(
+          pickFirst(item, ['issuingOrganization', 'issuing_organization', 'issuer', 'organization']),
+        ),
+      };
+    }),
+  };
+
+  const parsed = tailoredCvSchema.safeParse(normalized);
+  if (!parsed.success) {
+    return { ok: false, issues: parsed.error.issues };
+  }
+
+  const hasContent =
+    Boolean(parsed.data.summary) ||
+    parsed.data.skills.length > 0 ||
+    parsed.data.experience.length > 0 ||
+    parsed.data.education.length > 0 ||
+    parsed.data.certifications.length > 0;
+  if (!hasContent) {
+    return { ok: false, issues: [{ message: 'Tailored CV contained no substantive sections' }] };
+  }
+
+  return { ok: true, data: parsed.data };
+}
+
+/**
+ * Normalizes LLM output variations (nulls, bullet arrays, string certifications,
+ * wrapper keys) and validates against the CV PDF schema.
+ */
+export function parseTailoredCv(raw: unknown): TailoredCv {
+  const result = tryParseTailoredCv(raw);
+  if (!result.ok) {
+    console.warn('[ai.tailorCv] Invalid tailored CV payload:', JSON.stringify(result.issues));
+    throw new ApiError(502, 'AI response did not match the expected CV structure');
+  }
+  return result.data;
+}
+
 type Row = Record<string, unknown>;
 
-function toMatchProfile(profile: SeekerProfile): MatchProfile {
+function toMatchProfile(profile: SeekerProfile, cvText?: string | null): MatchProfile {
   const details = profile.profile;
   return {
     skills: profile.skills.map((skill) => String(skill.name)),
@@ -73,6 +275,7 @@ function toMatchProfile(profile: SeekerProfile): MatchProfile {
       fieldOfStudy: entry.field_of_study ? String(entry.field_of_study) : null,
       degree: entry.degree ? String(entry.degree) : null,
     })),
+    cvText: cvText || null,
   };
 }
 
@@ -97,18 +300,34 @@ async function getCertificateContext(userId: number): Promise<string> {
   }
 }
 
-async function getPrimaryCvContext(userId: number): Promise<string> {
+async function getPrimaryCvData(userId: number): Promise<{ text: string; contextBlock: string }> {
   try {
     const cv = await getPrimaryCv(userId);
-    if (!cv) return '';
+    if (!cv) return { text: '', contextBlock: '' };
     const buffer = await getObject(String(cv.file_path));
     const { text, truncated } = await extractDocumentText(buffer, String(cv.mime_type));
-    if (!text) return '';
+    if (!text) return { text: '', contextBlock: '' };
     const notice = truncated ? '\n[CV text truncated to the first 20,000 characters]' : '';
-    return `\nCandidate CV (uploaded, extracted text): \n${text}${notice}`;
+    return {
+      text,
+      contextBlock: `\nCandidate CV (uploaded, extracted text):\n${text}${notice}`,
+    };
   } catch {
-    return '';
+    return { text: '', contextBlock: '' };
   }
+}
+
+function hasCandidateContext(profile: SeekerProfile, cvText: string, certContext: string): boolean {
+  return Boolean(
+    cvText ||
+      certContext ||
+      profile.profile?.headline ||
+      profile.profile?.summary ||
+      profile.experience.length > 0 ||
+      profile.education.length > 0 ||
+      profile.skills.length > 0 ||
+      profile.certifications.length > 0,
+  );
 }
 
 function assertConfigured(): void {
@@ -153,9 +372,11 @@ export async function analyzeJob(userId: number, jobId: number): Promise<Row> {
   assertConfigured();
   const job = await getPublicJob(jobId);
   const profile = await getFullProfile(userId);
-  const cvContext = await getPrimaryCvContext(userId);
-  const certContext = await getCertificateContext(userId);
-  const match = computeMatch(toMatchProfile(profile), {
+  const [cv, certContext] = await Promise.all([
+    getPrimaryCvData(userId),
+    getCertificateContext(userId),
+  ]);
+  const match = computeMatch(toMatchProfile(profile, cv.text), {
     title: String(job.title),
     description: String(job.description),
     requirements: (job.requirements as string | null) ?? null,
@@ -173,7 +394,7 @@ export async function analyzeJob(userId: number, jobId: number): Promise<Row> {
     `Candidate summary: ${profile.profile?.summary ?? 'Not set'}`,
     `Candidate skills: ${profile.skills.map((skill) => skill.name).join(', ') || 'None listed'}`,
     `Candidate experience entries: ${profile.experience.length}`,
-    cvContext,
+    cv.contextBlock,
     certContext,
     '',
     'Give a short, honest assessment of fit (under 200 words): strengths, gaps, and one concrete suggestion. Respond as plain text. Prefer facts from the uploaded CV when present and fill gaps from the profile.',
@@ -191,11 +412,17 @@ export async function tailorCv(userId: number, jobId: number): Promise<Row> {
   assertConfigured();
   const job = await getPublicJob(jobId);
   const profile = await getFullProfile(userId);
-  const cvContext = await getPrimaryCvContext(userId);
-  const certContext = await getCertificateContext(userId);
+  const [cv, certContext] = await Promise.all([
+    getPrimaryCvData(userId),
+    getCertificateContext(userId),
+  ]);
+
+  if (!hasCandidateContext(profile, cv.text, certContext)) {
+    throw ApiError.badRequest('Upload a CV or complete your profile before tailoring your CV.');
+  }
 
   const prompt = [
-    'You are rewriting a CV so it is tailored to the job below and passes ATS screening. Use ONLY facts present in the candidate profile or the uploaded CV. Do not invent employers, degrees, dates or skills.',
+    'You are rewriting a CV so it is tailored to the job below and passes ATS screening. Use ONLY facts present in the candidate profile, uploaded CV, or uploaded certificates. Do not invent employers, degrees, dates or skills.',
     'Prioritize the uploaded CV text as the source of truth; fill any gaps from the structured profile.',
     '',
     `Job title: ${job.title}`,
@@ -205,34 +432,55 @@ export async function tailorCv(userId: number, jobId: number): Promise<Row> {
     '',
     'Candidate profile (JSON):',
     JSON.stringify({
-      headline: profile.profile?.headline ?? null,
-      summary: profile.profile?.summary ?? null,
+      headline: profile.profile?.headline ?? '',
+      summary: profile.profile?.summary ?? '',
       experience: profile.experience,
       education: profile.education,
       skills: profile.skills,
       certifications: profile.certifications,
       referees: profile.referees,
     }),
-    cvContext,
+    cv.contextBlock,
     certContext,
     '',
-    'Return JSON with exactly these keys: headline, summary, skills (array of strings), experience (array of {title, company, startDate, endDate, description}), education (array of {institution, degree, fieldOfStudy, startDate, endDate}), certifications (array of {name, issuingOrganization}).',
+    'Output a single JSON object (not wrapped in another key) with these top-level keys:',
+    '- headline: string (concise target role headline)',
+    '- summary: string (2-4 sentence tailored professional summary)',
+    '- skills: string[] (relevant skills as plain strings)',
+    '- experience: array of { title: string, company?: string, location?: string, startDate?: string, endDate?: string, description?: string } (use concise newline-separated "- " bullets in description)',
+    '- education: array of { institution: string, degree?: string, fieldOfStudy?: string, startDate?: string, endDate?: string }',
+    '- certifications: array of { name: string, issuingOrganization?: string }',
+    'Never use null for strings or arrays; omit optional fields if unknown or use [] for empty arrays.',
   ].join('\n');
 
-  const rawTailored = await generateJson<unknown>(prompt, {
-    system: 'You are a professional CV writer. Output JSON only.',
-    maxTokens: 2500,
-  });
+  const llmOptions = {
+    system: 'You are a professional CV writer. Output a single valid JSON object only.',
+    maxTokens: 3500,
+    temperature: 0.3,
+  };
 
-  const parsed = tailoredCvSchema.safeParse(rawTailored);
-  if (!parsed.success) {
-    throw new ApiError(502, 'AI response did not match the expected CV structure');
+  const rawTailored = await generateJson<unknown>(prompt, llmOptions);
+  const firstAttempt = tryParseTailoredCv(rawTailored);
+  let tailored: TailoredCv;
+
+  if (firstAttempt.ok) {
+    tailored = firstAttempt.data;
+  } else {
+    const repairPrompt = [
+      prompt,
+      '',
+      `Previous output did not match the schema (${JSON.stringify(firstAttempt.issues).slice(0, 400)}). Return ONLY the exact top-level JSON object with keys headline, summary, skills, experience, education, certifications and no null values.`,
+    ].join('\n');
+    const retryRaw = await generateJson<unknown>(repairPrompt, llmOptions, 1);
+    tailored = parseTailoredCv(retryRaw);
   }
-  const tailored = parsed.data;
 
   const cvData: CvDocumentData = {
     name: `${profile.personal.firstName} ${profile.personal.lastName}`.trim(),
     headline: tailored.headline || profile.profile?.headline || undefined,
+    phone: profile.personal.phone || undefined,
+    location: profile.profile?.location || undefined,
+    website: profile.profile?.websiteUrl || profile.profile?.linkedinUrl || undefined,
     summary: tailored.summary,
     experience: tailored.experience,
     education: tailored.education,
@@ -254,8 +502,11 @@ export async function generateCoverLetter(
   assertConfigured();
   const job = await getPublicJob(jobId);
   const profile = await getFullProfile(userId);
-  const cvContext = await getPrimaryCvContext(userId);
-  const certContext = await getCertificateContext(userId);
+  const [cv, certContext] = await Promise.all([
+    getPrimaryCvData(userId),
+    getCertificateContext(userId),
+  ]);
+  const cvContext = cv.contextBlock;
 
   const prompt = [
     'Write a concise, specific cover letter (3-4 short paragraphs) for the candidate below applying to the role described.',

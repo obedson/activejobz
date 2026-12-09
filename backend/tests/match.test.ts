@@ -89,4 +89,22 @@ describe('computeMatch', () => {
     );
     expect(result.reasons.keywords).toEqual([]);
   });
+
+  it('uses uploaded cvText when structured profile fields are empty', () => {
+    const result = computeMatch(
+      {
+        skills: [],
+        yearsExperience: null,
+        headline: null,
+        summary: null,
+        location: null,
+        cvText: 'Senior TypeScript Engineer with 5+ years of experience building React and Node.js web applications.',
+      },
+      job,
+    );
+    expect(result.score).toBeGreaterThan(0.4);
+    expect(result.reasons.titleSimilarity).toBeGreaterThan(0);
+    expect(result.reasons.experienceMatches).toContain('5 years of experience');
+    expect(result.reasons.keywords.length).toBeGreaterThan(0);
+  });
 });
