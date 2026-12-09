@@ -126,14 +126,21 @@ async function requestCompletionWithRetry(
   attempts: number,
 ): Promise<{ content: string; finishReason?: string }> {
   let lastError: unknown = null;
+  let currentMaxTokens = options.maxTokens ?? 2000;
 
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      const result = await requestCompletion(prompt, options);
+      const result = await requestCompletion(prompt, {
+        ...options,
+        maxTokens: currentMaxTokens,
+      });
       const trimmed = result.content.trim();
       const truncated = result.finishReason === 'length';
       if (trimmed.length > 0 && !truncated) {
         return result;
+      }
+      if (truncated) {
+        currentMaxTokens = Math.min(Math.ceil(currentMaxTokens * 1.5), 4096);
       }
       lastError = new ApiError(
         502,

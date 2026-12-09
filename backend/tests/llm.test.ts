@@ -67,7 +67,7 @@ describe('llm utils', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('retries when the response is truncated at the token limit', async () => {
+  it('retries with increased max_tokens when the response is truncated at the token limit', async () => {
     vi.resetModules();
     vi.stubEnv('LLM_PROVIDER', 'longcat');
     vi.stubEnv('LLM_API_KEY', 'test-key');
@@ -79,8 +79,12 @@ describe('llm utils', () => {
       .mockResolvedValueOnce({ ok: true, json: async () => ({ choices: [{ message: { content: 'complete' }, finish_reason: 'stop' }] }), text: async () => '' });
     vi.stubGlobal('fetch', fetchMock);
     const { generateTextWithRetry } = await import('../src/utils/llm.js');
-    await expect(generateTextWithRetry('hello')).resolves.toBe('complete');
+    await expect(generateTextWithRetry('hello', { maxTokens: 500 })).resolves.toBe('complete');
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    const firstBody = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    const secondBody = JSON.parse(String(fetchMock.mock.calls[1][1]?.body));
+    expect(firstBody.max_tokens).toBe(500);
+    expect(secondBody.max_tokens).toBe(750);
   });
 
   it('throws after exhausting retries on repeated empty responses', async () => {

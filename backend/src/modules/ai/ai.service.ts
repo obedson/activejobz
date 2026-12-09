@@ -176,12 +176,12 @@ export async function analyzeJob(userId: number, jobId: number): Promise<Row> {
     cvContext,
     certContext,
     '',
-    'Give a short, honest assessment of fit: strengths, gaps, and one concrete suggestion. Respond as plain text. Prefer facts from the uploaded CV when present and fill gaps from the profile.',
+    'Give a short, honest assessment of fit (under 200 words): strengths, gaps, and one concrete suggestion. Respond as plain text. Prefer facts from the uploaded CV when present and fill gaps from the profile.',
   ].join('\n');
 
   const analysis = await generateTextWithRetry(prompt, {
     system: 'You are a pragmatic technical recruiter. Be specific and concise. Do not invent facts about the candidate.',
-    maxTokens: 500,
+    maxTokens: 1500,
   });
 
   return { jobId, match, analysis };
