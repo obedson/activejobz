@@ -247,12 +247,12 @@ export default function JobDetail() {
       {saveError && <Alert variant="error">{saveError}</Alert>}
       {metaWarning && <Alert variant="info">{metaWarning}</Alert>}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="min-w-0 lg:col-span-2">
           <div className="card p-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h1 className="font-display text-2xl font-bold text-on-surface sm:text-[28px]">{job.title}</h1>
+              <div className="min-w-0">
+                <h1 className="break-words font-display text-2xl font-bold text-on-surface sm:text-[28px]">{job.title}</h1>
                 {job.company && (
                   <Link
                     to={`/companies/${job.company.slug}`}
@@ -303,25 +303,25 @@ export default function JobDetail() {
             <div className="mt-6 space-y-6 border-t border-outline-variant/60 pt-6">
               <section>
                 <h2 className="font-display text-base font-semibold text-on-surface">About the role</h2>
-                <p className="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface-variant">{job.description}</p>
+                <p className="mt-2 whitespace-pre-line break-words text-sm leading-6 text-on-surface-variant">{job.description}</p>
               </section>
               {job.requirements && (
                 <section>
                   <h2 className="font-display text-base font-semibold text-on-surface">Requirements</h2>
-                  <p className="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface-variant">{job.requirements}</p>
+                  <p className="mt-2 whitespace-pre-line break-words text-sm leading-6 text-on-surface-variant">{job.requirements}</p>
                 </section>
               )}
               {job.responsibilities && (
                 <section>
                   <h2 className="font-display text-base font-semibold text-on-surface">Responsibilities</h2>
-                  <p className="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface-variant">{job.responsibilities}</p>
+                  <p className="mt-2 whitespace-pre-line break-words text-sm leading-6 text-on-surface-variant">{job.responsibilities}</p>
                 </section>
               )}
             </div>
           </div>
         </div>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           {applied ? (
             <div className="card p-6">
               <Alert variant="success">You have already applied to this role.</Alert>
@@ -430,7 +430,7 @@ export default function JobDetail() {
                     <span className="font-display text-sm font-semibold text-primary">AI Fit Analysis</span>
                     <MatchRing score={analysisResult.match.score} label="" size="sm" />
                   </div>
-                  <p className="mt-2 whitespace-pre-line leading-5 text-on-surface-variant">{analysisResult.analysis}</p>
+                  <p className="mt-2 whitespace-pre-line break-words leading-5 text-on-surface-variant">{analysisResult.analysis}</p>
                   {analysisResult.match.reasons.skillMatches.length > 0 && (
                     <div className="mt-2.5 flex flex-wrap gap-1">
                       {analysisResult.match.reasons.skillMatches.map((skill) => (

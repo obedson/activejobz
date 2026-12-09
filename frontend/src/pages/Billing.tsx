@@ -184,7 +184,7 @@ export default function Billing() {
         </div>
       )}
 
-      <div className="grid gap-6 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
         {plans.map((plan) => {
           const isCurrent = subscription?.planSlug === plan.slug;
           const isHighlighted = plan.slug === 'pro';

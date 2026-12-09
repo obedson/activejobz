@@ -111,7 +111,7 @@ export default function Register() {
             {roleCard('employer', 'Employer', 'Post jobs and manage your hiring pipeline.', 'business_center')}
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="label" htmlFor="firstName">First name</label>
               <input
@@ -172,7 +172,7 @@ export default function Register() {
             />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="label" htmlFor="password">Password</label>
               <input

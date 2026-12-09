@@ -101,8 +101,8 @@ export default function SeekerApplicationDetail() {
 
       <div className="card p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h1 className="font-display text-2xl font-bold text-on-surface">
+          <div className="min-w-0">
+            <h1 className="break-words font-display text-2xl font-bold text-on-surface">
               {application.jobTitle ?? application.job?.title ?? 'Application'}
             </h1>
             <Link
@@ -133,7 +133,7 @@ export default function SeekerApplicationDetail() {
         {application.matchReasons && (
           <div className="mt-6 border-t border-outline-variant/60 pt-5">
             <h2 className="font-display text-base font-semibold text-on-surface">Match analysis</h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="rounded-xl bg-surface-container-low px-4 py-3 text-sm">
                 <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Matching skills</p>
                 <p className="mt-1 font-medium text-on-surface">
@@ -155,7 +155,7 @@ export default function SeekerApplicationDetail() {
         {application.coverLetter && (
           <div className="mt-6 border-t border-outline-variant/60 pt-5">
             <h2 className="font-display text-base font-semibold text-on-surface">Your cover letter</h2>
-            <p className="mt-2 whitespace-pre-line rounded-xl bg-surface-container-low px-4 py-3 text-sm leading-6 text-on-surface">
+            <p className="mt-2 whitespace-pre-line break-words rounded-xl bg-surface-container-low px-4 py-3 text-sm leading-6 text-on-surface">
               {application.coverLetter}
             </p>
           </div>

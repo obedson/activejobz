@@ -210,7 +210,7 @@ export default function EmployerApplicantDetail() {
         {error && <div className="mt-4"><Alert variant="error">{error}</Alert></div>}
       </div>
 
-      <div className="flex flex-wrap gap-6 border-b border-outline-variant" role="tablist" aria-label="Applicant details">
+      <div className="flex flex-wrap gap-x-5 gap-y-2 border-b border-outline-variant" role="tablist" aria-label="Applicant details">
         {TABS.map((item) => (
           <button
             key={item.key}
@@ -237,31 +237,31 @@ export default function EmployerApplicantDetail() {
         {tab === 'profile' && (
           <div>
             <h2 className="font-display text-base font-semibold text-on-surface">Candidate profile</h2>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl bg-surface-container-low px-4 py-3 text-sm">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="min-w-0 rounded-xl bg-surface-container-low px-4 py-3 text-sm">
                 <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Email</p>
-                <p className="mt-1 font-medium text-on-surface">{seeker?.email ?? 'Not available'}</p>
+                <p className="mt-1 break-all font-medium text-on-surface">{seeker?.email ?? 'Not available'}</p>
               </div>
-              <div className="rounded-xl bg-surface-container-low px-4 py-3 text-sm">
+              <div className="min-w-0 rounded-xl bg-surface-container-low px-4 py-3 text-sm">
                 <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Headline</p>
-                <p className="mt-1 font-medium text-on-surface">{text(profile?.headline) || 'Not set'}</p>
+                <p className="mt-1 break-words font-medium text-on-surface">{text(profile?.headline) || 'Not set'}</p>
               </div>
-              <div className="rounded-xl bg-surface-container-low px-4 py-3 text-sm">
+              <div className="min-w-0 rounded-xl bg-surface-container-low px-4 py-3 text-sm">
                 <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Location</p>
-                <p className="mt-1 font-medium text-on-surface">
+                <p className="mt-1 break-words font-medium text-on-surface">
                   {[text(profile?.city), text(profile?.location)].filter(Boolean).join(', ') || 'Not set'}
                 </p>
               </div>
-              <div className="rounded-xl bg-surface-container-low px-4 py-3 text-sm">
+              <div className="min-w-0 rounded-xl bg-surface-container-low px-4 py-3 text-sm">
                 <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Experience</p>
-                <p className="mt-1 font-medium text-on-surface">
+                <p className="mt-1 break-words font-medium text-on-surface">
                   {profile?.years_experience != null ? `${text(profile.years_experience)} years` : 'Not set'}
                   {text(profile?.current_title) ? ` · ${text(profile?.current_title)}` : ''}
                 </p>
               </div>
             </div>
             {text(profile?.summary) && (
-              <p className="mt-3 whitespace-pre-line rounded-xl bg-surface-container-low px-4 py-3 text-sm leading-6 text-on-surface">
+              <p className="mt-3 whitespace-pre-line break-words rounded-xl bg-surface-container-low px-4 py-3 text-sm leading-6 text-on-surface">
                 {text(profile?.summary)}
               </p>
             )}
@@ -319,7 +319,7 @@ export default function EmployerApplicantDetail() {
             ) : (
               <ul className="mt-4 space-y-2.5">
                 {(seeker?.documents ?? []).map((document) => (
-                  <li key={String(document.id)} className="flex items-center justify-between gap-3 rounded-xl border border-outline-variant/80 bg-surface-container-low/40 px-4 py-3">
+                  <li key={String(document.id)} className="flex flex-col gap-3 rounded-xl border border-outline-variant/80 bg-surface-container-low/40 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-on-surface">{text(document.file_name)}</p>
                       <p className="mt-0.5 text-xs text-on-surface-variant">
@@ -332,7 +332,7 @@ export default function EmployerApplicantDetail() {
                     <button
                       type="button"
                       aria-label={`Download ${text(document.file_name)}`}
-                      className="btn-secondary px-3 py-1.5 text-xs"
+                      className="btn-secondary shrink-0 self-start px-3 py-1.5 text-xs sm:self-auto"
                       onClick={() => void download(document)}
                     >
                       <Icon name="download" className="text-[16px]" />
@@ -349,7 +349,7 @@ export default function EmployerApplicantDetail() {
           <div>
             <h2 className="font-display text-base font-semibold text-on-surface">Cover letter</h2>
             {text(application.coverLetter) ? (
-              <p className="mt-3 whitespace-pre-line rounded-xl bg-surface-container-low px-4 py-4 text-sm leading-6 text-on-surface">
+              <p className="mt-3 whitespace-pre-line break-words rounded-xl bg-surface-container-low px-4 py-4 text-sm leading-6 text-on-surface">
                 {text(application.coverLetter)}
               </p>
             ) : (
@@ -383,7 +383,7 @@ export default function EmployerApplicantDetail() {
               </div>
             </div>
             {application.matchReasons && (
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="rounded-xl bg-surface-container-low px-4 py-3 text-sm">
                   <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Matching skills</p>
                   <p className="mt-1 font-medium text-on-surface">

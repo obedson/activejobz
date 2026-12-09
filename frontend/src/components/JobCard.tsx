@@ -10,8 +10,8 @@ export default function JobCard({ job, footer }: { job: JobSummary; footer?: Rea
   const companyInitial = companyName.trim().charAt(0).toUpperCase() || 'C';
 
   return (
-    <article className="card-interactive flex flex-col overflow-hidden">
-      <Link to={`/jobs/${job.id}`} className="block flex-1 p-5">
+    <article className="card-interactive flex min-w-0 flex-col overflow-hidden">
+      <Link to={`/jobs/${job.id}`} className="block min-w-0 flex-1 p-5">
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 items-start gap-3.5">
             <div

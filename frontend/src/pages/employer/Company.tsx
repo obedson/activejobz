@@ -109,7 +109,7 @@ export default function EmployerCompany() {
       {error && <Alert variant="error">{error}</Alert>}
 
       <form onSubmit={save} className="card p-6">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="companyName">Company name</label>
             <input

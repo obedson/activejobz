@@ -89,7 +89,7 @@ export default function CompanyProfile() {
             {company.company_name.slice(0, 1).toUpperCase()}
           </span>
           <div className="min-w-0">
-            <h1 className="font-display text-2xl font-bold text-on-surface">{company.company_name}</h1>
+            <h1 className="break-words font-display text-2xl font-bold text-on-surface">{company.company_name}</h1>
             <div className="mt-2 flex flex-wrap gap-2 text-xs text-on-surface-variant">
               {company.industry && <span className="badge bg-surface-container-low text-on-surface-variant">{company.industry}</span>}
               {company.company_size && <span className="badge bg-surface-container-low text-on-surface-variant">{company.company_size} employees</span>}
@@ -100,16 +100,16 @@ export default function CompanyProfile() {
                 href={websiteHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:text-on-primary-fixed-variant"
+                className="mt-3 inline-flex max-w-full items-center gap-1 break-all text-sm font-semibold text-primary hover:text-on-primary-fixed-variant"
               >
-                {websiteHref}
-                <Icon name="open_in_new" className="text-[15px]" />
+                <span className="min-w-0 break-all">{websiteHref}</span>
+                <Icon name="open_in_new" className="shrink-0 text-[15px]" />
               </a>
             )}
           </div>
         </div>
         {company.description && (
-          <p className="mt-5 whitespace-pre-line border-t border-outline-variant/60 pt-5 text-sm leading-6 text-on-surface-variant">
+          <p className="mt-5 whitespace-pre-line break-words border-t border-outline-variant/60 pt-5 text-sm leading-6 text-on-surface-variant">
             {company.description}
           </p>
         )}
@@ -127,7 +127,7 @@ export default function CompanyProfile() {
               description={`${company.company_name} has no published openings right now.`}
             />
           ) : (
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {jobs.map((job) => (
                 <JobCard key={job.id} job={job} />
               ))}

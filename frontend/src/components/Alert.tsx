@@ -32,7 +32,7 @@ export default function Alert({
   return (
     <div className={cx('flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm', theme.box)} role="alert">
       <Icon name={theme.icon} className="mt-0.5 shrink-0 text-[18px]" filled />
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="min-w-0 flex-1 break-words">{children}</div>
     </div>
   );
 }

@@ -71,7 +71,7 @@ export default function SavedJobs() {
           action={<Link to="/jobs" className="btn-primary">Browse jobs</Link>}
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {jobs.map((job) => (
             <JobCard
               key={job.id}

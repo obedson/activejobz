@@ -138,7 +138,7 @@ export default function EmployerJobs() {
       />
 
       <div className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <form onSubmit={submitSearch} className="flex flex-wrap items-center gap-2">
+        <form onSubmit={submitSearch} className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <input
             className="input sm:w-56"
             placeholder="Search job title"

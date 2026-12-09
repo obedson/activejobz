@@ -211,7 +211,7 @@ export default function EmployerJobEditor() {
       {error && <Alert variant="error">{error}</Alert>}
 
       <form onSubmit={submit} className="card p-6">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label className="label" htmlFor="title">Job title</label>
             <input

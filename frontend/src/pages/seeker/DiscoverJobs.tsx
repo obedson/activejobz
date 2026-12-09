@@ -525,7 +525,7 @@ export default function DiscoverJobs() {
               </button>
             </div>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="lg:col-span-2">
                 <label className="label" htmlFor="mkt-keyword">Role or skill keyword</label>
                 <input
@@ -568,7 +568,7 @@ export default function DiscoverJobs() {
           </form>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
               <input
                 className="input sm:w-60"
                 placeholder="Filter saved results"
@@ -602,19 +602,22 @@ export default function DiscoverJobs() {
 
           {internalJobs.length > 0 && (
             <section className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="min-w-0 text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
                   Active Jobz Employer Vacancies
                 </h2>
-                <Link to="/jobs" className="text-xs font-semibold text-primary hover:text-on-primary-fixed-variant">
+                <Link
+                  to="/jobs"
+                  className="shrink-0 whitespace-nowrap text-xs font-semibold text-primary hover:text-on-primary-fixed-variant"
+                >
                   View all vacancies →
                 </Link>
               </div>
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {internalJobs.map((job) => {
                   const company = job.company?.name ?? job.companyName ?? 'Employer';
                   return (
-                    <article key={job.id} className="card-interactive flex flex-col justify-between gap-4 p-5">
+                    <article key={job.id} className="card-interactive flex min-w-0 flex-col justify-between gap-4 p-5">
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex min-w-0 items-start gap-3">
                           <div
@@ -637,11 +640,11 @@ export default function DiscoverJobs() {
                         </span>
                       </div>
 
-                      <div className="flex items-center justify-between border-t border-outline-variant/60 pt-3">
-                        <span className="text-xs font-medium text-on-surface-variant tabular-nums">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant/60 pt-3">
+                        <span className="min-w-0 text-xs font-medium text-on-surface-variant tabular-nums">
                           {formatMoney(job.salary_min, job.salary_max, job.salary_currency)}
                         </span>
-                        <Link to={`/jobs/${job.id}`} className="btn-primary px-3.5 py-1.5 text-xs">
+                        <Link to={`/jobs/${job.id}`} className="btn-primary shrink-0 px-3.5 py-1.5 text-xs">
                           Direct Apply
                         </Link>
                       </div>
@@ -672,24 +675,24 @@ export default function DiscoverJobs() {
                 {externalJobs.map((job) => {
                   const rank = aiRanks[job.id];
                   return (
-                    <article key={job.id} className="card-interactive flex flex-col gap-4 p-5">
+                    <article key={job.id} className="card-interactive flex min-w-0 flex-col gap-4 p-5">
                       <div className="flex items-start justify-between gap-4">
-                        <div className="flex min-w-0 items-start gap-3.5">
+                        <div className="flex min-w-0 flex-1 items-start gap-3.5">
                           <div
                             aria-hidden="true"
                             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-outline-variant bg-surface-container-low font-display text-base font-bold text-secondary"
                           >
                             {job.company_name.slice(0, 1).toUpperCase()}
                           </div>
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="font-display text-base font-semibold text-on-surface">{job.title}</h3>
+                              <h3 className="break-words font-display text-base font-semibold text-on-surface">{job.title}</h3>
                               <span className="badge bg-surface-container text-on-surface-variant">{providerLabel(job.provider)}</span>
                               <span className="badge bg-secondary-fixed text-on-secondary-fixed-variant uppercase">
                                 {job.tier_required}
                               </span>
                             </div>
-                            <p className="mt-1 text-sm text-on-surface-variant">
+                            <p className="mt-1 break-words text-sm text-on-surface-variant">
                               {job.company_name}
                               {job.location ? ` · ${job.location}` : ''}
                               {job.work_mode !== 'unknown' ? ` · ${job.work_mode}` : ''}
@@ -702,10 +705,10 @@ export default function DiscoverJobs() {
                       </div>
 
                       {job.raw_summary && (
-                        <p className="text-xs leading-5 text-on-surface-variant">{job.raw_summary}</p>
+                        <p className="break-words text-xs leading-5 text-on-surface-variant">{job.raw_summary}</p>
                       )}
                       {rank?.reason && (
-                        <p className="rounded-lg bg-tertiary-fixed/25 px-3 py-2 text-xs font-medium text-on-tertiary-fixed-variant">
+                        <p className="break-words rounded-lg bg-tertiary-fixed/25 px-3 py-2 text-xs font-medium text-on-tertiary-fixed-variant">
                           {rank.reason}
                         </p>
                       )}
@@ -747,8 +750,8 @@ export default function DiscoverJobs() {
           )}
         </div>
       ) : tab === 'trackers' ? (
-        <div className="animate-fade-in grid gap-6 lg:grid-cols-3">
-          <form onSubmit={addCompanyTracker} className="card h-fit p-6 lg:col-span-1">
+        <div className="animate-fade-in grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <form onSubmit={addCompanyTracker} className="card h-fit min-w-0 p-6 lg:col-span-1">
             <h2 className="font-display text-base font-semibold text-on-surface">Follow a company careers board</h2>
             <p className="mt-1 text-xs text-on-surface-variant">
               Free ATS detection supports Greenhouse, Ashby, SmartRecruiters, Lever, and Workable.
@@ -797,7 +800,7 @@ export default function DiscoverJobs() {
             </div>
           </form>
 
-          <div className="lg:col-span-2">
+          <div className="min-w-0 lg:col-span-2">
             {trackers.length === 0 ? (
               <EmptyState
                 icon="corporate_fare"
@@ -805,9 +808,9 @@ export default function DiscoverJobs() {
                 description="Follow up to 10 companies free (unlimited on Pro & Premium) by pasting their Greenhouse, Ashby, Lever, SmartRecruiters, or Workable URL."
               />
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {trackers.map((tracker) => (
-                  <div key={tracker.id} className="card flex flex-col justify-between gap-3 p-5">
+                  <div key={tracker.id} className="card flex min-w-0 flex-col justify-between gap-3 p-5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
@@ -846,7 +849,7 @@ export default function DiscoverJobs() {
                       </button>
                     </div>
                     {tracker.last_error && (
-                      <p className="text-xs text-error">Error: {tracker.last_error}</p>
+                      <p className="break-words text-xs text-error">Error: {tracker.last_error}</p>
                     )}
                   </div>
                 ))}
@@ -956,7 +959,7 @@ export default function DiscoverJobs() {
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
                 <label className="label" htmlFor="int-sal-min">Min salary</label>
                 <input

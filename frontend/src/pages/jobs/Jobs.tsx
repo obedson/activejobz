@@ -152,7 +152,7 @@ export default function Jobs() {
         }
       />
 
-      <form onSubmit={submit} className="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <form onSubmit={submit} className="card grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="sm:col-span-2 lg:col-span-1">
           <label className="label" htmlFor="keyword">Keyword</label>
           <input
@@ -227,7 +227,7 @@ export default function Jobs() {
         ) : (
           <>
             <p className="mb-3 text-sm font-medium text-on-surface-variant tabular-nums">{resultCount}</p>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {jobs.map((job) => (
                 <JobCard
                   key={job.id}

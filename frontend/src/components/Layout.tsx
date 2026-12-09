@@ -11,7 +11,7 @@ export default function Layout() {
       <div className="flex min-h-screen flex-col bg-background text-on-surface lg:flex-row">
         <Navbar />
         <div className="flex min-w-0 flex-1 flex-col">
-          <main className="flex-1">
+          <main className="min-w-0 flex-1">
             <Outlet />
           </main>
           <Footer />
@@ -23,7 +23,7 @@ export default function Layout() {
   return (
     <div className="flex min-h-screen flex-col bg-background text-on-surface">
       <Navbar />
-      <main className="flex-1">
+      <main className="min-w-0 flex-1">
         <Outlet />
       </main>
       <Footer />

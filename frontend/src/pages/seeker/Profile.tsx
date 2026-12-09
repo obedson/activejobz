@@ -221,7 +221,7 @@ function CrudSection({
               </p>
             </div>
           )}
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {fields.map((field) => (
               <div key={field.name} className={field.type === 'textarea' ? 'sm:col-span-2' : undefined}>
                 <label className="label" htmlFor={`${basePath}-${field.name}`}>{field.label}</label>
@@ -457,7 +457,7 @@ export default function SeekerProfile() {
           </div>
         </div>
         {personalError && <div className="mt-4"><Alert variant="error">{personalError}</Alert></div>}
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {personalFields.map((field) => (
             <div key={field.name}>
               <label className="label" htmlFor={`personal-${field.name}`}>{field.label}</label>
@@ -742,7 +742,7 @@ export default function SeekerProfile() {
               <p className="text-sm text-on-surface-variant">
                 {[text(item.title), text(item.company)].filter(Boolean).join(' · ')}
               </p>
-              <p className="mt-0.5 text-xs text-on-surface-variant">
+              <p className="mt-0.5 break-all text-xs text-on-surface-variant">
                 {[text(item.email), text(item.phone)].filter(Boolean).join(' · ')}
               </p>
             </div>

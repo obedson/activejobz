@@ -101,9 +101,9 @@ export default function EmployerDashboard() {
         </Alert>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat) => (
-          <Link key={stat.label} to={stat.to} className="card-interactive flex items-center justify-between p-5">
+          <Link key={stat.label} to={stat.to} className="card-interactive flex min-w-0 items-center justify-between p-5">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">{stat.label}</p>
               <p className="mt-1.5 font-display text-2xl font-bold text-on-surface tabular-nums">{stat.value}</p>
@@ -115,10 +115,10 @@ export default function EmployerDashboard() {
         ))}
       </div>
 
-      <section className="card p-6">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-base font-semibold text-on-surface">Recent applicants</h2>
-          <Link to="/employer/jobs" className="text-xs font-semibold text-primary hover:text-on-primary-fixed-variant">
+      <section className="card min-w-0 p-6">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="min-w-0 font-display text-base font-semibold text-on-surface">Recent applicants</h2>
+          <Link to="/employer/jobs" className="shrink-0 whitespace-nowrap text-xs font-semibold text-primary hover:text-on-primary-fixed-variant">
             View all jobs →
           </Link>
         </div>

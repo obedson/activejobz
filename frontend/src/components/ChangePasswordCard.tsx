@@ -62,7 +62,7 @@ export default function ChangePasswordCard() {
       {notice && <div className="mt-4"><Alert variant="success">{notice}</Alert></div>}
       {error && <div className="mt-4"><Alert variant="error">{error}</Alert></div>}
 
-      <form onSubmit={submit} className="mt-5 grid gap-4 sm:grid-cols-3">
+      <form onSubmit={submit} className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
           <label className="label" htmlFor="sec-current-pw">Current password</label>
           <input

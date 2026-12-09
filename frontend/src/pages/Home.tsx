@@ -112,16 +112,16 @@ export default function Home() {
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="mb-6 flex items-center justify-between">
-          <div>
-            <h2 className="font-display text-xl font-bold text-on-surface">Featured jobs</h2>
-            <p className="mt-0.5 text-xs text-on-surface-variant">Latest published roles from verified employers.</p>
+          <div className="mb-6 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="font-display text-xl font-bold text-on-surface">Featured jobs</h2>
+              <p className="mt-0.5 text-xs text-on-surface-variant">Latest published roles from verified employers.</p>
+            </div>
+            <Link to="/jobs" className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold text-primary hover:text-on-primary-fixed-variant">
+              See all jobs
+              <Icon name="arrow_forward" className="text-[16px]" />
+            </Link>
           </div>
-          <Link to="/jobs" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:text-on-primary-fixed-variant">
-            See all jobs
-            <Icon name="arrow_forward" className="text-[16px]" />
-          </Link>
-        </div>
         {loading ? (
           <Spinner full />
         ) : error ? (
@@ -129,7 +129,7 @@ export default function Home() {
         ) : jobs.length === 0 ? (
           <p className="card px-6 py-10 text-center text-sm text-on-surface-variant">No open jobs yet. Check back soon.</p>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {jobs.map((job) => (
               <JobCard key={job.id} job={job} />
             ))}
@@ -150,7 +150,7 @@ export default function Home() {
           ) : companies.length === 0 ? (
             <p className="text-sm text-on-surface-variant">No companies have published their profile yet.</p>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {companies.map((company) => (
                 <Link
                   key={company.employer_id}

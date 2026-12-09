@@ -74,7 +74,7 @@ export default function Navbar() {
 
   if (!user) {
     return (
-      <header className="sticky top-0 z-30 border-b border-outline-variant bg-surface-container-lowest/95 backdrop-blur">
+      <header className="sticky top-0 z-30 w-full border-b border-outline-variant bg-surface-container-lowest/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex shrink-0 items-center gap-2.5" onClick={() => setOpen(false)}>
             <span
@@ -141,34 +141,34 @@ export default function Navbar() {
   return (
     <>
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-outline-variant bg-surface-container-lowest/95 px-4 backdrop-blur lg:hidden">
-        <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between gap-2 border-b border-outline-variant bg-surface-container-lowest/95 px-4 backdrop-blur lg:hidden">
+        <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             aria-label="Open navigation"
             aria-expanded={open}
             onClick={() => setOpen(true)}
-            className="-ml-2 rounded-lg p-2 text-on-surface-variant transition-colors hover:bg-surface-container-low"
+            className="-ml-2 shrink-0 rounded-lg p-2 text-on-surface-variant transition-colors hover:bg-surface-container-low"
           >
             <Icon name="menu" className="text-[24px]" />
           </button>
-          <Link to="/" className="flex items-center gap-2">
+          <Link to="/" className="flex min-w-0 items-center gap-2">
             <span
               aria-hidden="true"
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-container font-display text-[11px] font-extrabold text-on-primary shadow-sm"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-container font-display text-[11px] font-extrabold text-on-primary shadow-sm"
             >
               AJZ
             </span>
-            <span className="font-display text-base font-bold text-on-surface">Active Jobz</span>
+            <span className="truncate font-display text-base font-bold text-on-surface">Active Jobz</span>
           </Link>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="badge bg-primary-fixed text-on-primary-fixed">
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="badge whitespace-nowrap bg-primary-fixed text-on-primary-fixed">
             {user.role === 'employer' ? 'Employer' : 'Job seeker'}
           </span>
           <span
             aria-hidden="true"
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-outline-variant bg-surface-container-low text-xs font-bold text-primary"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-outline-variant bg-surface-container-low text-xs font-bold text-primary"
           >
             {initials}
           </span>

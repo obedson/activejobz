@@ -134,13 +134,13 @@ export default function EmployerApplicants() {
         </select>
         <form onSubmit={submitSearch} className="flex flex-1 items-center gap-2">
           <input
-            className="input"
+            className="input min-w-0"
             placeholder="Search applicant name or email"
             aria-label="Search applicant name or email"
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
           />
-          <button type="submit" className="btn-secondary">Search</button>
+          <button type="submit" className="btn-secondary shrink-0">Search</button>
         </form>
         <p className="text-sm font-medium text-on-surface-variant tabular-nums">
           {(meta?.total ?? applications.length)} applicant{(meta?.total ?? applications.length) === 1 ? '' : 's'}
@@ -163,12 +163,12 @@ export default function EmployerApplicants() {
             {applications.map((application) => (
               <div key={application.id} className="space-y-3 px-4 py-4">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     {application.matchScore != null && (
                       <MatchRing score={application.matchScore} label="" size="sm" />
                     )}
-                    <div>
-                      <Link to={`/employer/applications/${application.id}`} className="font-display font-semibold text-on-surface hover:text-primary">
+                    <div className="min-w-0">
+                      <Link to={`/employer/applications/${application.id}`} className="block truncate font-display font-semibold text-on-surface hover:text-primary">
                         {application.seekerName ?? 'Applicant'}
                       </Link>
                       <p className="text-xs text-on-surface-variant">

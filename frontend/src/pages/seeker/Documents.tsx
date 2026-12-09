@@ -230,8 +230,8 @@ export default function SeekerDocuments() {
         subtitle="Upload your CV, cover letters, and portfolio files for quick reuse across applications."
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <form onSubmit={upload} className="card h-fit p-6 lg:col-span-1">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <form onSubmit={upload} className="card h-fit min-w-0 p-6 lg:col-span-1">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-container text-primary">
               <Icon name="upload_file" className="text-[19px]" />
@@ -276,7 +276,7 @@ export default function SeekerDocuments() {
           </div>
         </form>
 
-        <div className="space-y-4 lg:col-span-2">
+        <div className="min-w-0 space-y-4 lg:col-span-2">
           {notice && <Alert variant="success">{notice}</Alert>}
           {actionError && <Alert variant="error">{actionError}</Alert>}
 
