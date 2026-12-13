@@ -2,7 +2,7 @@
 
 **Active Jobz** is an AI-assisted full-stack recruitment and career discovery platform connecting employers with job seekers. Employers publish vacancies and manage their hiring pipeline; job seekers build structured CV profiles, upload supporting documents, search employer vacancies, track applications, use AI to tailor CVs and cover letters, and discover opportunities across tracked company ATS boards and market-wide job feeds.
 
-This repository is the TECH4YOUTH Full-Stack Capstone implementation of **Project 4: Job Recruitment and Application Platform**, built on the prescribed React + React Router + Node.js/Express + MySQL stack.
+The application is built on the React + React Router + Node.js/Express + MySQL stack.
 
 ## Live deployment
 
@@ -150,6 +150,10 @@ Seeded by `npm run seed` (password `Demo@1234`):
 - **Cron job:** schedule `POST https://activejobz-backend.onrender.com/api/sync/run` daily (or 2x daily) with header `X-Cron-Secret: <CRON_SECRET>`.
 
 ## Documentation
+
+The in-app documentation page is the primary reference: https://activejobz.onrender.com/docs
+
+Repository copies for contributors:
 
 - [docs/proposal.md](docs/proposal.md) — Problem, objectives, users, scope
 - [docs/wireframes.md](docs/wireframes.md) — Screen designs and user journeys

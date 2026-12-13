@@ -91,6 +91,7 @@ export default function Navbar() {
           <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
             <NavLink to="/jobs" className={publicLinkClass}>Find jobs</NavLink>
             <NavLink to="/billing" className={publicLinkClass}>Plans</NavLink>
+            <NavLink to="/docs" className={publicLinkClass}>Docs</NavLink>
             <NavLink to="/login" className={publicLinkClass}>Log in</NavLink>
           </nav>
 
@@ -119,6 +120,9 @@ export default function Navbar() {
             </NavLink>
             <NavLink to="/billing" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-medium text-on-surface-variant hover:bg-surface-container-low">
               Plans
+            </NavLink>
+            <NavLink to="/docs" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-medium text-on-surface-variant hover:bg-surface-container-low">
+              Docs
             </NavLink>
             <NavLink to="/login" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-medium text-on-surface-variant hover:bg-surface-container-low">
               Log in

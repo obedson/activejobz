@@ -14,6 +14,9 @@ export default function Footer() {
           <Link to="/billing" className="text-xs font-semibold text-on-surface-variant transition-colors hover:text-primary">
             Plans &amp; Pricing
           </Link>
+          <Link to="/docs" className="text-xs font-semibold text-on-surface-variant transition-colors hover:text-primary">
+            Documentation
+          </Link>
           <Link to="/register?role=employer" className="text-xs font-semibold text-on-surface-variant transition-colors hover:text-primary">
             Employers
           </Link>

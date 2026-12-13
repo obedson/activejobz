@@ -1,6 +1,6 @@
 # Active Jobs Zone — Wireframes and User Journeys
 
-Low-fidelity layouts for the capstone. Not pixel designs: they fix the information hierarchy,
+Low-fidelity layouts for the product. Not pixel designs: they fix the information hierarchy,
 the navigation model and the states each screen must handle.
 
 ## Navigation model

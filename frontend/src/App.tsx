@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
 import Billing from './pages/Billing';
+import Docs from './pages/Docs';
 import Home from './pages/Home';
 import NotFound from './pages/NotFound';
 import AuthCallback from './pages/auth/AuthCallback';
@@ -36,6 +37,7 @@ export default function App() {
         <Route path="jobs/:id" element={<JobDetail />} />
         <Route path="companies/:slug" element={<CompanyProfile />} />
         <Route path="billing" element={<Billing />} />
+        <Route path="docs" element={<Docs />} />
         <Route path="login" element={<Login />} />
         <Route path="forgot-password" element={<ForgotPassword />} />
         <Route path="reset-password" element={<ResetPassword />} />

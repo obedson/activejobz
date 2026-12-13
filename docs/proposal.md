@@ -1,8 +1,8 @@
 # Active Jobs Zone — Project Proposal
 
-**Project**: TECH4YOUTH Full-Stack Capstone - Project 4: Job Recruitment and Application Platform
+**Project**: Job Recruitment and Application Platform
 **Product name**: Active Jobs Zone
-**Version**: 2.0 (capstone alignment + AI discovery)
+**Version**: 2.0 (AI discovery)
 **Date**: 2026-12-05
 
 ## 1. Purpose
@@ -30,7 +30,7 @@ drafting, job match analysis) as an optional layer, but the recruitment workflow
 3. Support discovering vacancies through search and filtering.
 4. Give employers a review workflow with a clear application status lifecycle.
 5. Preserve AI-assisted CV tailoring, cover-letter drafting and job match analysis.
-6. Meet the TECH4YOUTH minimum requirements: authentication, role authorization, MySQL
+6. Meet the platform baseline requirements: authentication, role authorization, MySQL
    persistence, CRUD, REST API, validation, search/filtering, responsive UI, protected routes,
    error handling, loading and empty states, dashboard, deployment and documentation.
 

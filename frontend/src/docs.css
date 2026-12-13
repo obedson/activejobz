@@ -1,0 +1,69 @@
+@tailwind components;
+@layer components {
+  .doc-layout {
+    @apply lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-10;
+  }
+  .doc-sidebar {
+    @apply hidden lg:block;
+  }
+  .doc-sidebar-inner {
+    @apply sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pb-8 pr-2;
+  }
+  .doc-nav-group {
+    @apply mt-5;
+  }
+  .doc-nav-group-title {
+    @apply px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-outline;
+  }
+  .doc-nav-link {
+    @apply block rounded-md px-3 py-1.5 text-sm text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-on-surface;
+  }
+  .doc-nav-link-active {
+    @apply bg-primary-fixed font-semibold text-on-primary-fixed hover:bg-primary-fixed hover:text-on-primary-fixed;
+  }
+  .doc-section {
+    @apply scroll-mt-24;
+  }
+  .doc-h2 {
+    @apply mb-4 mt-10 font-display text-2xl font-bold tracking-tight text-on-surface first:mt-0;
+  }
+  .doc-h3 {
+    @apply mb-2.5 mt-7 font-display text-lg font-semibold text-on-surface;
+  }
+  .doc-p {
+    @apply text-sm leading-6 text-on-surface-variant sm:text-[15px] sm:leading-7;
+  }
+  .doc-ul {
+    @apply mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-on-surface-variant sm:text-[15px] sm:leading-7;
+  }
+  .doc-ol {
+    @apply mt-3 list-decimal space-y-2 pl-5 text-sm leading-6 text-on-surface-variant sm:text-[15px] sm:leading-7;
+  }
+  .doc-code {
+    @apply mt-3 overflow-x-auto rounded-lg border border-outline-variant bg-surface-container-low p-4 font-mono text-[13px] leading-6 text-on-surface;
+  }
+  .doc-table-wrap {
+    @apply mt-4 overflow-x-auto rounded-xl border border-outline-variant/80 bg-surface-container-lowest;
+  }
+  .doc-table {
+    @apply min-w-full divide-y divide-outline-variant/70 text-sm;
+  }
+  .doc-table th {
+    @apply bg-surface-container-low px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-on-surface-variant;
+  }
+  .doc-table td {
+    @apply px-4 py-2.5 align-top text-on-surface-variant;
+  }
+  .doc-table td:first-child {
+    @apply font-medium text-on-surface;
+  }
+  .doc-note {
+    @apply mt-4 flex gap-3 rounded-xl border border-primary-fixed-dim/60 bg-primary-fixed/40 p-4 text-sm leading-6 text-on-primary-fixed;
+  }
+  .doc-inline-code {
+    @apply rounded bg-surface-container-high px-1.5 py-0.5 font-mono text-[13px] text-on-surface;
+  }
+  .doc-link {
+    @apply font-medium text-primary underline decoration-primary-fixed-dim underline-offset-2 hover:decoration-primary;
+  }
+}
