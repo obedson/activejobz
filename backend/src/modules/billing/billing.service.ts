@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { execute, query } from '../../config/db.js';
 import { env } from '../../config/env.js';
+import { posthog, posthogLogger } from '../../config/posthog.js';
 import { ApiError } from '../../utils/ApiError.js';
 import type { CheckoutInput } from './billing.schemas.js';
 
@@ -259,6 +260,7 @@ async function activatePaidPlan(params: {
   customerCode?: string | null;
   subscriptionCode?: string | null;
   emailToken?: string | null;
+  source: 'verify' | 'webhook';
 }): Promise<void> {
   await execute(
     `INSERT INTO user_subscriptions
@@ -283,6 +285,18 @@ async function activatePaidPlan(params: {
       params.reference ?? null,
     ],
   );
+  // Both the client verify call and the Paystack webhook land here and carry the user id
+  // explicitly, because the webhook runs outside any authenticated request context.
+  posthog?.capture({
+    distinctId: String(params.userId),
+    event: 'subscription_activated',
+    properties: { plan_slug: params.planSlug, source: params.source, reference: params.reference ?? null },
+  });
+  posthogLogger?.info('subscription activated', {
+    plan_slug: params.planSlug,
+    source: params.source,
+    posthogDistinctId: String(params.userId),
+  });
 }
 
 export async function verifyCheckout(userId: number, reference: string): Promise<UserSubscriptionView> {
@@ -315,6 +329,7 @@ export async function verifyCheckout(userId: number, reference: string): Promise
     planSlug: metaPlan,
     reference: data.reference,
     customerCode: data.customer?.customer_code ?? null,
+    source: 'verify',
   });
 
   return getUserSubscription(userId);
@@ -399,6 +414,7 @@ export async function handlePaystackWebhook(rawBody: Buffer, signature: string |
         planSlug,
         reference: data.reference,
         customerCode: data.customer?.customer_code ?? null,
+        source: 'webhook',
       });
     }
   } else if (event === 'subscription.create') {

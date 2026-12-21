@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { Request, Response } from 'express';
 import { env } from '../../config/env.js';
+import { posthog } from '../../config/posthog.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { resolveAtsFromUrl } from './ats-resolver.js';
@@ -28,6 +29,7 @@ export const getTrackers = asyncHandler(async (req: Request, res: Response) => {
 
 export const createTracker = asyncHandler(async (req: Request, res: Response) => {
   const tracker = await addTracker(req.user!.id, req.body as TrackerCreateInput);
+  posthog?.capture({ event: 'company_tracker_added' });
   res.status(201).json({ tracker });
 });
 
@@ -43,6 +45,7 @@ export const getExternalJobs = asyncHandler(async (req: Request, res: Response) 
 
 export const searchMarketJobs = asyncHandler(async (req: Request, res: Response) => {
   const result = await runMarketSearch(req.user!.id, req.body as MarketSearchInput);
+  posthog?.capture({ event: 'market_job_search_run' });
   res.json(result);
 });
 

@@ -1,5 +1,7 @@
 import cors from 'cors';
 import express from 'express';
+import { setupExpressRequestContext } from 'posthog-node';
+import { posthog } from './config/posthog.js';
 import { env } from './config/env.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
 import { securityHeaders } from './middleware/security.js';
@@ -36,6 +38,10 @@ export function createApp() {
 
   // Paystack webhook needs the raw Buffer for HMAC-SHA512 signature verification.
   app.use('/api/billing/paystack/webhook', express.raw({ type: 'application/json', limit: '1mb' }));
+  // Opens a PostHog context per request (picks up X-POSTHOG-DISTINCT-ID / SESSION-ID
+  // headers); authenticate() then binds the verified user id inside it.
+  if (posthog) setupExpressRequestContext(posthog, app);
+
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true }));
 

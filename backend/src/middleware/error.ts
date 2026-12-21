@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
 import { env } from '../config/env.js';
+import { posthog } from '../config/posthog.js';
 import { ApiError } from '../utils/ApiError.js';
 
 interface ErrorBody {
@@ -18,7 +19,7 @@ export function notFoundHandler(req: Request, res: Response): void {
 
 export function errorHandler(
   err: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction,
 ): void {
@@ -55,6 +56,15 @@ export function errorHandler(
   if (err instanceof SyntaxError && 'body' in err) {
     send(res, 400, { message: 'Invalid JSON body' });
     return;
+  }
+
+  // Unexpected (unhandled) error: report to PostHog.
+  try {
+    posthog?.captureException(err, {
+      distinctId: req.user?.id !== undefined ? String(req.user.id) : 'anonymous-server',
+    });
+  } catch {
+    // Analytics must never break error handling.
   }
 
   if (env.isProduction) {
