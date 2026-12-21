@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { env } from '../config/env.js';
+import { posthog } from '../config/posthog.js';
 import { ApiError } from './ApiError.js';
 
 export interface LlmOptions {
@@ -10,6 +12,62 @@ export interface LlmOptions {
 
 interface ChatCompletionResponse {
   choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
+}
+
+interface GenerationReport {
+  traceId: string;
+  config: ProviderConfig;
+  messages: Array<{ role: 'system' | 'user'; content: string }>;
+  options: LlmOptions;
+  latencySeconds: number;
+  httpStatus?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  output?: string;
+  stopReason?: string;
+  error?: string;
+}
+
+/**
+ * Sends one `$ai_generation` event to PostHog AI Observability. Every LLM call in
+ * this app goes through requestCompletion, so this is the single capture point.
+ * The distinct id comes from the request's PostHog context (set by the authenticate
+ * middleware); without one the event is sent anonymously. Never throws.
+ */
+function captureGeneration(report: GenerationReport): void {
+  if (!posthog) return;
+  try {
+    const distinctId = posthog.getContext()?.distinctId;
+    posthog.captureAi({
+      distinctId: distinctId ?? randomUUID(),
+      event: '$ai_generation',
+      properties: {
+        $ai_trace_id: report.traceId,
+        // One-shot workload (no multi-turn conversation), so there is no session.
+        $ai_session_id: null,
+        $ai_model: report.config.model,
+        $ai_provider: env.llm.provider,
+        $ai_input: report.messages,
+        $ai_input_tokens: report.inputTokens,
+        $ai_output_choices: report.output === undefined ? undefined : [{ role: 'assistant', content: report.output }],
+        $ai_output_tokens: report.outputTokens,
+        $ai_latency: report.latencySeconds,
+        $ai_http_status: report.httpStatus,
+        $ai_base_url: report.config.baseUrl,
+        $ai_request_url: `${report.config.baseUrl.replace(/\/+$/, '')}/chat/completions`,
+        $ai_temperature: report.options.temperature ?? 0.4,
+        $ai_max_tokens: report.options.maxTokens ?? 2000,
+        $ai_stream: false,
+        $ai_stop_reason: report.stopReason,
+        $ai_is_error: Boolean(report.error),
+        $ai_error: report.error,
+        ...(distinctId ? {} : { $process_person_profile: false }),
+      },
+    });
+  } catch {
+    // Analytics must never fail the LLM call.
+  }
 }
 
 interface ProviderConfig {
@@ -50,7 +108,7 @@ export function isLlmConfigured(): boolean {
 }
 
 export async function generateText(prompt: string, options: LlmOptions = {}): Promise<string> {
-  const result = await requestCompletion(prompt, options);
+  const result = await requestCompletion(prompt, options, randomUUID());
   return result.content;
 }
 
@@ -66,6 +124,7 @@ export async function generateTextWithRetry(
 async function requestCompletion(
   prompt: string,
   options: LlmOptions,
+  traceId: string,
 ): Promise<{ content: string; finishReason?: string }> {
   const config = resolveProvider();
   if (!config.apiKey) {
@@ -81,6 +140,9 @@ async function requestCompletion(
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 30_000);
+
+  const startedAt = Date.now();
+  const elapsed = () => (Date.now() - startedAt) / 1000;
 
   let response: Response;
   try {
@@ -99,7 +161,16 @@ async function requestCompletion(
       signal: controller.signal,
     });
   } catch (err) {
-    if (err instanceof Error && err.name === 'AbortError') {
+    const timedOut = err instanceof Error && err.name === 'AbortError';
+    captureGeneration({
+      traceId,
+      config,
+      messages,
+      options,
+      latencySeconds: elapsed(),
+      error: timedOut ? 'AI provider request timed out' : err instanceof Error ? err.message : 'Unknown error',
+    });
+    if (timedOut) {
       throw new ApiError(504, 'AI provider request timed out');
     }
     throw new ApiError(502, `AI provider connection failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
@@ -109,11 +180,32 @@ async function requestCompletion(
 
   if (!response.ok) {
     const body = await response.text();
+    captureGeneration({
+      traceId,
+      config,
+      messages,
+      options,
+      latencySeconds: elapsed(),
+      httpStatus: response.status,
+      error: body.slice(0, 300),
+    });
     throw new ApiError(502, `LLM request failed (${response.status}): ${body.slice(0, 300)}`);
   }
 
   const data = (await response.json()) as ChatCompletionResponse;
   const choice = data.choices?.[0];
+  captureGeneration({
+    traceId,
+    config,
+    messages,
+    options,
+    latencySeconds: elapsed(),
+    httpStatus: response.status,
+    inputTokens: data.usage?.prompt_tokens,
+    outputTokens: data.usage?.completion_tokens,
+    output: choice?.message?.content ?? '',
+    stopReason: choice?.finish_reason ?? undefined,
+  });
   return {
     content: choice?.message?.content ?? '',
     finishReason: choice?.finish_reason ?? undefined,
@@ -127,13 +219,19 @@ async function requestCompletionWithRetry(
 ): Promise<{ content: string; finishReason?: string }> {
   let lastError: unknown = null;
   let currentMaxTokens = options.maxTokens ?? 2000;
+  // One trace per call; retries are further generations in the same trace.
+  const traceId = randomUUID();
 
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      const result = await requestCompletion(prompt, {
-        ...options,
-        maxTokens: currentMaxTokens,
-      });
+      const result = await requestCompletion(
+        prompt,
+        {
+          ...options,
+          maxTokens: currentMaxTokens,
+        },
+        traceId,
+      );
       const trimmed = result.content.trim();
       const truncated = result.finishReason === 'length';
       if (trimmed.length > 0 && !truncated) {
@@ -244,13 +342,19 @@ export async function generateJson<T>(
 
   let lastError: unknown = null;
   let currentMaxTokens = jsonOptions.maxTokens ?? 2000;
+  // One trace per call; retries are further generations in the same trace.
+  const traceId = randomUUID();
 
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      const result = await requestCompletion(prompt, {
-        ...jsonOptions,
-        maxTokens: currentMaxTokens,
-      });
+      const result = await requestCompletion(
+        prompt,
+        {
+          ...jsonOptions,
+          maxTokens: currentMaxTokens,
+        },
+        traceId,
+      );
       if (result.finishReason === 'length') {
         currentMaxTokens = Math.min(Math.ceil(currentMaxTokens * 1.5), 8192);
         lastError = new ApiError(502, 'LLM response was truncated before completion');

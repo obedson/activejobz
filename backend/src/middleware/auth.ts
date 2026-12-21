@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { query } from '../config/db.js';
 import { env } from '../config/env.js';
+import { posthog } from '../config/posthog.js';
 import { ApiError } from '../utils/ApiError.js';
 
 export type Role = 'job_seeker' | 'employer';
@@ -128,7 +129,13 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
       }
     }
     req.user = decoded.user;
-    next();
+    if (posthog) {
+      // Bind the authenticated user to everything this request reports (events and
+      // errors). Done here because the user is only known once the JWT is verified.
+      posthog.withContext({ distinctId: String(decoded.user.id) }, () => next());
+    } else {
+      next();
+    }
   } catch (error) {
     next(error);
   }

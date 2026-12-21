@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import type { SafeUser } from './auth.service.js';
+import { identifyUser, posthog } from '../../config/posthog.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import {
   changePassword,
@@ -22,11 +23,23 @@ import type {
 
 export const registerController = asyncHandler(async (req: Request, res: Response) => {
   const result = await register(req.body as RegisterInput);
+  identifyUser(result.user);
+  posthog?.capture({
+    distinctId: String(result.user.id),
+    event: 'user_signed_up',
+    properties: { method: 'email', role: result.user.role },
+  });
   res.status(201).json({ user: result.user, token: result.token });
 });
 
 export const loginController = asyncHandler(async (req: Request, res: Response) => {
   const result = await login(req.body as LoginInput);
+  identifyUser(result.user);
+  posthog?.capture({
+    distinctId: String(result.user.id),
+    event: 'user_logged_in',
+    properties: { method: 'email', role: result.user.role },
+  });
   res.json({ user: result.user, token: result.token });
 });
 

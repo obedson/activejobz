@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { posthog } from '../../config/posthog.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import {
   createJob,
@@ -41,7 +42,12 @@ export const jobDetail = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const newJob = asyncHandler(async (req: Request, res: Response) => {
-  res.status(201).json({ job: await createJob(owner(req), req.body as JobCreateInput) });
+  const job = await createJob(owner(req), req.body as JobCreateInput);
+  posthog?.capture({
+    event: 'job_posted',
+    properties: { job_id: Number(job.id), status: job.status == null ? null : String(job.status) },
+  });
+  res.status(201).json({ job });
 });
 
 export const editJob = asyncHandler(async (req: Request, res: Response) => {
@@ -63,7 +69,11 @@ export const applicantDetail = asyncHandler(async (req: Request, res: Response) 
 });
 
 export const changeStatus = asyncHandler(async (req: Request, res: Response) => {
-  res.json({
-    application: await updateStatus(owner(req), Number(req.params.id), req.body as StatusUpdateInput, owner(req)),
+  const input = req.body as StatusUpdateInput;
+  const application = await updateStatus(owner(req), Number(req.params.id), input, owner(req));
+  posthog?.capture({
+    event: 'applicant_status_changed',
+    properties: { application_id: Number(req.params.id), status: input.status },
   });
+  res.json({ application });
 });

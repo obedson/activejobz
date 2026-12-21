@@ -153,6 +153,11 @@ export const env = {
     killSwitch: readBool('TREG_KILL_SWITCH', false),
   },
 
+  posthog: {
+    token: read('POSTHOG_PROJECT_TOKEN', ''),
+    host: read('POSTHOG_HOST', ''),
+  },
+
   cronSecret: read('CRON_SECRET', ''),
 };
 

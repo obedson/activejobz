@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { posthog } from '../../config/posthog.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import type { CheckoutInput, VerifyPaymentInput } from './billing.schemas.js';
@@ -26,6 +27,7 @@ export const startCheckout = asyncHandler(async (req: Request, res: Response) =>
     { id: req.user!.id, email: req.user!.email },
     req.body as CheckoutInput,
   );
+  posthog?.capture({ event: 'checkout_started', properties: { plan_slug: result.planSlug } });
   res.status(201).json(result);
 });
 
@@ -37,6 +39,7 @@ export const verifyPayment = asyncHandler(async (req: Request, res: Response) =>
 
 export const cancelMySubscription = asyncHandler(async (req: Request, res: Response) => {
   const subscription = await cancelSubscription(req.user!.id);
+  posthog?.capture({ event: 'subscription_cancelled' });
   res.json({ subscription });
 });
 
