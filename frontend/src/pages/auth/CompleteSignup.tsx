@@ -4,6 +4,7 @@ import Alert from '../../components/Alert';
 import Icon from '../../components/Icon';
 import { formatApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { ANALYTICS_EVENTS, trackAnalyticsEvent } from '../../lib/analytics';
 import type { Role } from '../../lib/types';
 import { usePageTitle } from '../../lib/useTitle';
 import { cx } from '../../lib/utils';
@@ -31,6 +32,10 @@ export default function CompleteSignup() {
     setSubmitting(true);
     try {
       await completeGoogleSignup(role, role === 'employer' ? companyName.trim() : undefined);
+      trackAnalyticsEvent(
+        role === 'employer' ? ANALYTICS_EVENTS.EMPLOYER_REGISTERED : ANALYTICS_EVENTS.JOBSEEKER_REGISTERED,
+        { role, source: 'google' },
+      );
       navigate(role === 'employer' ? '/employer/company' : '/dashboard', { replace: true });
     } catch (err) {
       setError(formatApiError(err, 'Could not finish setting up your account. Please try again.'));

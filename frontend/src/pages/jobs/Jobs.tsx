@@ -9,6 +9,7 @@ import PageHeader from '../../components/PageHeader';
 import Pagination from '../../components/Pagination';
 import Spinner from '../../components/Spinner';
 import { ApiError, api, buildQuery, formatApiError } from '../../lib/api';
+import { ANALYTICS_EVENTS, trackAnalyticsEvent } from '../../lib/analytics';
 import { useAuth } from '../../lib/auth';
 import { usePageTitle } from '../../lib/useTitle';
 import type { JobSummary, PageMeta } from '../../lib/types';
@@ -118,6 +119,9 @@ export default function Jobs() {
     setToggleError(null);
     try {
       const result = await api<{ saved: boolean }>(`/saved-jobs/${jobId}/toggle`, { method: 'POST' });
+      if (result.saved) {
+        trackAnalyticsEvent(ANALYTICS_EVENTS.JOB_SAVED, { job_id: jobId });
+      }
       setSavedIds((previous) => {
         const nextSet = new Set(previous);
         if (result.saved) nextSet.add(jobId);

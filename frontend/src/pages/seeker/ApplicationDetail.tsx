@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Alert from '../../components/Alert';
 import ConfirmModal from '../../components/ConfirmModal';
@@ -8,6 +8,7 @@ import MatchRing from '../../components/MatchRing';
 import Spinner from '../../components/Spinner';
 import StatusBadge from '../../components/StatusBadge';
 import { ApiError, api, formatApiError } from '../../lib/api';
+import { ANALYTICS_EVENTS, trackAnalyticsEvent } from '../../lib/analytics';
 import { usePageTitle } from '../../lib/useTitle';
 import type { Application } from '../../lib/types';
 import { formatDate } from '../../lib/utils';
@@ -29,6 +30,7 @@ export default function SeekerApplicationDetail() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [withdrawing, setWithdrawing] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const completedTracked = useRef(false);
 
   usePageTitle(application?.jobTitle ?? 'Application details');
 
@@ -55,6 +57,16 @@ export default function SeekerApplicationDetail() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (application?.status !== 'hired' || completedTracked.current) return;
+    completedTracked.current = true;
+    trackAnalyticsEvent(ANALYTICS_EVENTS.APPLICATION_COMPLETED, {
+      application_id: applicationId,
+      job_id: application.job_id,
+      status: 'hired',
+    });
+  }, [application?.status, application?.job_id, applicationId]);
 
   const confirmWithdraw = async () => {
     if (!application) return;

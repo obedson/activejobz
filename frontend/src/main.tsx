@@ -3,8 +3,11 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { AuthProvider } from './lib/auth';
+import { initAnalytics } from './lib/analytics';
 import './index.css';
 import './docs.css';
+
+initAnalytics();
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Root container not found');

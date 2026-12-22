@@ -6,6 +6,7 @@ import Icon from '../../components/Icon';
 import PageHeader from '../../components/PageHeader';
 import Spinner from '../../components/Spinner';
 import { ApiError, api, formatApiError } from '../../lib/api';
+import { ANALYTICS_EVENTS, trackAnalyticsEvent } from '../../lib/analytics';
 import { usePageTitle } from '../../lib/useTitle';
 import type { EmploymentType, JobStatus, WorkMode } from '../../lib/types';
 
@@ -164,6 +165,13 @@ export default function EmployerJobEditor() {
         await api(`/employer/jobs/${numericId}`, { method: 'PATCH', body: payload });
       } else {
         await api('/employer/jobs', { method: 'POST', body: payload });
+      }
+      if (chosenStatus === 'published') {
+        trackAnalyticsEvent(ANALYTICS_EVENTS.JOB_POSTED, {
+          job_id: editing ? numericId : null,
+          is_new: !editing,
+          status: chosenStatus,
+        });
       }
       navigate('/employer/jobs');
     } catch (err) {

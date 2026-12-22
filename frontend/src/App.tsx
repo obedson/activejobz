@@ -1,4 +1,6 @@
-import { Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { trackAnalyticsPageView } from './lib/analytics';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
 import Billing from './pages/Billing';
@@ -28,9 +30,19 @@ import SeekerDocuments from './pages/seeker/Documents';
 import SeekerProfile from './pages/seeker/Profile';
 import SavedJobs from './pages/seeker/SavedJobs';
 
+function PageViewTracker() {
+  const location = useLocation();
+  useEffect(() => {
+    trackAnalyticsPageView(`${location.pathname}${location.search}`);
+  }, [location.pathname, location.search]);
+  return null;
+}
+
 export default function App() {
   return (
-    <Routes>
+    <>
+      <PageViewTracker />
+      <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="jobs" element={<Jobs />} />
@@ -63,6 +75,7 @@ export default function App() {
 
         <Route path="*" element={<NotFound />} />
       </Route>
-    </Routes>
+      </Routes>
+    </>
   );
 }

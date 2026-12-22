@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Alert from '../../components/Alert';
 import ErrorState from '../../components/ErrorState';
@@ -6,6 +6,7 @@ import Icon from '../../components/Icon';
 import MatchRing from '../../components/MatchRing';
 import Spinner from '../../components/Spinner';
 import { ApiError, api, downloadApiFile, formatApiError } from '../../lib/api';
+import { ANALYTICS_EVENTS, trackAnalyticsEvent } from '../../lib/analytics';
 import { useAuth } from '../../lib/auth';
 import { usePageTitle } from '../../lib/useTitle';
 import type { Application, DocumentItem, Job } from '../../lib/types';
@@ -72,6 +73,8 @@ export default function JobDetail() {
   const [applyError, setApplyError] = useState<string | null>(null);
 
   const [analysisResult, setAnalysisResult] = useState<AnalyzeResponse | null>(null);
+  const viewedJobId = useRef<number | null>(null);
+  const startedApplicationJobId = useRef<number | null>(null);
   const [aiStatus, setAiStatus] = useState<{ text: string; generatedDoc?: { id: number; fileName: string } } | null>(null);
   const [aiBusy, setAiBusy] = useState<string | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
@@ -90,6 +93,10 @@ export default function JobDetail() {
     try {
       const data = await api<JobResponse>(`/jobs/${jobId}`, { signal });
       setJob(data.job);
+      if (viewedJobId.current !== jobId) {
+        viewedJobId.current = jobId;
+        trackAnalyticsEvent(ANALYTICS_EVENTS.JOB_VIEWED, { job_id: jobId, title: data.job.title });
+      }
     } catch (err) {
       if ((err as { name?: string })?.name === 'AbortError') return;
       if (err instanceof ApiError && err.status === 404) setNotFound(true);
@@ -166,9 +173,18 @@ export default function JobDetail() {
     try {
       const result = await api<{ saved: boolean }>(`/saved-jobs/${job.id}/toggle`, { method: 'POST' });
       setSaved(result.saved);
+      if (result.saved) {
+        trackAnalyticsEvent(ANALYTICS_EVENTS.JOB_SAVED, { job_id: job.id });
+      }
     } catch (err) {
       setSaveError(formatApiError(err, 'Could not update saved job'));
     }
+  };
+
+  const markApplicationStarted = () => {
+    if (startedApplicationJobId.current === job.id) return;
+    startedApplicationJobId.current = job.id;
+    trackAnalyticsEvent(ANALYTICS_EVENTS.APPLICATION_STARTED, { job_id: job.id });
   };
 
   const runAi = async (kind: 'analyze' | 'tailor-cv' | 'cover-letter') => {
@@ -224,6 +240,10 @@ export default function JobDetail() {
           coverLetter: coverLetter || null,
           documentId: documentId ? Number(documentId) : null,
         },
+      });
+      trackAnalyticsEvent(ANALYTICS_EVENTS.APPLICATION_SUBMITTED, {
+        job_id: job.id,
+        application_id: data.application.id,
       });
       navigate(`/applications/${data.application.id}`);
     } catch (err) {
@@ -328,7 +348,7 @@ export default function JobDetail() {
               <Link to="/applications" className="btn-secondary mt-4 w-full text-center">View my applications</Link>
             </div>
           ) : isSeeker ? (
-            <form onSubmit={submitApplication} className="card p-6">
+            <form onSubmit={submitApplication} onFocusCapture={markApplicationStarted} className="card p-6">
               <h2 className="font-display text-base font-semibold text-on-surface">Apply for this role</h2>
 
               {applyError && <div className="mt-3"><Alert variant="error">{applyError}</Alert></div>}

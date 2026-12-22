@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, getToken, onUnauthorized, setToken } from './api';
+import { identifyAnalytics, resetAnalytics } from './analytics';
 import type { GoogleAuthPayload } from './googleAuth';
 import type { AuthUser, Role } from './types';
 
@@ -91,6 +92,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     onUnauthorized(clearSession);
     return () => onUnauthorized(null);
   }, [clearSession]);
+
+  useEffect(() => {
+    if (user) identifyAnalytics(user);
+    else resetAnalytics();
+  }, [user]);
 
   useEffect(() => {
     let cancelled = false;
